@@ -24,6 +24,8 @@
   #fileName { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
   .ctl { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
   .ctl select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; background: #fff; }
+  .ctl select.need { border: 2px solid #dc2626; background: #fef2f2; }
+  .pick { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 12px; padding: 24px; text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 16px; }
   .btn { border: 1px solid var(--line); background: #fff; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .hint, .err, .notice { border-radius: 12px; padding: 16px 20px; font-size: 13px; line-height: 1.7; margin-bottom: 16px; white-space: pre-line; }
   .hint { background: #ecfdf5; border: 1px dashed #6ee7b7; color: #065f46; }
@@ -66,7 +68,7 @@
     <label class="file-btn">📁 실적 엑셀 선택<input type="file" id="fileInput" accept=".xlsx,.xls" /></label>
     <span class="drop-guide">또는 엑셀 파일을 화면에 끌어놓으세요</span>
     <span id="fileName">선택된 파일 없음</span>
-    <label class="ctl">팀 <select id="team"><option>전산</option><option>탄소</option><option>극저온</option></select></label>
+    <label class="ctl">팀 <select id="team"><option value="">팀 선택</option><option>전산</option><option>탄소</option><option>극저온</option></select></label>
     <label class="ctl"><input type="checkbox" id="mask" checked /> 이름 가리기</label>
     <button class="btn" id="btnTemplate" type="button">⬇️ 팀인원현황 빈 양식</button>
   </div>
@@ -76,6 +78,7 @@
    열: 팀 · 이름 · 직급 · 기준인건비(연, 원) · 비고 — 기준인건비는 직접 입력합니다.
 2. 그 실적 엑셀을 <b>📁 선택</b>하거나 화면에 <b>끌어놓고</b> 팀을 고르면, 팀 인원·직급·기준인건비와 팀 과제(국가연구개발사업·수탁용역·시험인증)가 한 화면에 나옵니다.
 3. 화면을 공유할 때는 <b>이름 가리기</b>를 켜 두세요. (예: 홍길동 → 홍*동)</div>
+  <div id="pickTeam" class="pick" style="display:none;">⚠️ 팀을 선택해 주세요. (위의 <b>팀</b> 목록에서 전산 · 탄소 · 극저온 중 하나를 고르면 바로 나옵니다)</div>
   <div id="dash" style="display:none;">
     <div class="kpis" id="kpis"></div>
     <div class="grid2">

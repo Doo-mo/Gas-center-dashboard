@@ -153,7 +153,6 @@
             (missing.indexOf(PEOPLE_SHEET) >= 0 ? "\n'팀인원현황' 시트가 없으면 인원·기준인건비는 비어 보입니다. 위 ⬇️ 빈 양식으로 시트를 추가해 주세요." : "")) + "</div>";
         }
         document.getElementById("hint").style.display = "none";
-        document.getElementById("dash").style.display = "";
         render();
       } catch (err) {
         box.innerHTML = '<div class="err">' + esc("엑셀 파일을 읽는 중 오류가 발생했습니다.\n" + (err && err.message ? err.message : err)) + "</div>";
@@ -183,7 +182,12 @@
 
   function render() {
     if (!DATA) return;
-    const team = document.getElementById("team").value;
+    const sel = document.getElementById("team"), team = sel.value;
+    // 팀을 고르지 않았으면 결과 대신 "팀을 선택해 주세요" 안내 (기본값 전산으로 잘못 넘어가는 것 방지)
+    sel.classList.toggle("need", !team);
+    document.getElementById("pickTeam").style.display = team ? "none" : "";
+    document.getElementById("dash").style.display = team ? "" : "none";
+    if (!team) { sel.focus(); return; }
     const people = DATA.people.filter(p => p.team === team);
     const P = {};
     Object.keys(DATA.projects).forEach(s => { P[s] = DATA.projects[s].filter(x => x.team === team); });
