@@ -72,7 +72,7 @@
     <label class="file-btn">📁 실적 엑셀 선택<input type="file" id="fileInput" accept=".xlsx,.xls" /></label>
     <span class="drop-guide">또는 엑셀 파일을 화면에 끌어놓으세요</span>
     <span id="fileName">선택된 파일 없음</span>
-    <label class="ctl">팀 <select id="team"><option value="">팀 선택</option><option>전산</option><option>탄소</option><option>극저온</option></select></label>
+    <label class="ctl">팀 <select id="team"><option value="">팀 선택</option><option value="극저온">극저온시스템연구팀</option><option value="전산">전산엔지니어링연구팀</option><option value="탄소">탄소중립기술연구팀</option></select></label>
     <button class="btn" id="btnTemplate" type="button">⬇️ 팀인원현황 빈 양식</button>
   </div>
   <div id="msgBox"></div>
@@ -80,11 +80,11 @@
 1. 실적 엑셀에 <b>'팀인원현황'</b> 시트를 추가합니다. (위 <b>⬇️ 빈 양식</b>을 내려받아 시트를 복사해 넣으면 됩니다)
    열: 팀 · 이름 · 직급 · 기준인건비(연, 원) · 비고 — 기준인건비는 직접 입력합니다.
 2. 그 실적 엑셀을 <b>📁 선택</b>하거나 화면에 <b>끌어놓고</b> 팀을 고르면, 팀 인원·직급·기준인건비와 팀 과제(국가연구개발사업·수탁용역·시험인증)가 한 화면에 나옵니다.</div>
-  <div id="pickTeam" class="pick" style="display:none;">⚠️ 팀을 선택해 주세요. (위의 <b>팀</b> 목록에서 전산 · 탄소 · 극저온 중 하나를 고르면 바로 나옵니다)</div>
+  <div id="pickTeam" class="pick" style="display:none;">⚠️ 팀을 선택해 주세요. (위의 <b>팀</b> 목록에서 극저온시스템연구팀 · 전산엔지니어링연구팀 · 탄소중립기술연구팀 중 하나를 고르면 바로 나옵니다)</div>
   <div id="dash" style="display:none;">
     <div class="kpis" id="kpis"></div>
     <div class="grid2">
-      <div class="card"><h3>직급별 인원</h3><div class="chart-host"><canvas id="chartGrade"></canvas></div></div>
+      <div class="card"><h3>분야별 과제 (국가연구개발사업)</h3><div class="chart-host"><canvas id="chartField"></canvas></div></div>
       <div class="card"><h3>사업 항목별 팀 실적</h3><div class="chart-host"><canvas id="chartSheet"></canvas></div></div>
     </div>
     <div class="table-card">
@@ -94,6 +94,7 @@
     </div>
   </div>
 </div>
-<script src="team.js"></script>
+<!-- ?v= 는 배포할 때마다 바꿔서 브라우저가 예전 파일을 쓰지 않게 함 -->
+<script src="team.js?v=20261203-2"></script>
 </body>
 </html>

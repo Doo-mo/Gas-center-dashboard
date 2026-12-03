@@ -6,6 +6,7 @@
   "use strict";
 
   const PEOPLE_SHEET = "팀인원현황";
+  const TEAM_NAMES = { "전산": "전산엔지니어링연구팀", "탄소": "탄소중립기술연구팀", "극저온": "극저온시스템연구팀" };
   const GRADE_COLORS = ["#059669", "#2563eb", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b"];
   const SHEET_COLORS = { "국가연구개발사업": "#6366f1", "수탁용역": "#ec4899", "시험인증": "#14b8a6" };
   let DATA = null;      // { people: [], projects: {국가..: [], 수탁..: [], 시험..: []} }
@@ -83,14 +84,14 @@
     const h = findHeaderRow(aoa, ["순번", "구분", "팀", "과제명", "주관기관", "역할", "당해년도", "사업비", "진행상태"]);
     const H = aoa[h] || [], S = aoa[h + 1] || [];
     const c = { team: colIndex(H, ["팀"]), title: colIndex(H, ["과제명"]), role: colIndex(H, ["역할"]), state: colIndex(H, ["진행상태"]),
-      gubun: colIndex(H, ["구분"]), labor: subCol(H, S, ["당해년도", "사업비"], "인건비"), indirect: subCol(H, S, ["당해년도", "사업비"], "간접비"),
+      gubun: colIndex(H, ["구분"]), field: colIndex(H, ["분야구분", "분야"]), labor: subCol(H, S, ["당해년도", "사업비"], "인건비"), indirect: subCol(H, S, ["당해년도", "사업비"], "간접비"),
       sum: subCol(H, S, ["당해년도", "사업비"], "합계") };
     const out = [];
     for (let r = h + 2; r < aoa.length; r++) {
       const row = aoa[r] || [];
       const title = clean(row[c.title]);
       if (!title || isTotalRow(row)) continue;
-      out.push({ team: normTeam(row[c.team]), title, gubun: clean(row[c.gubun]), role: clean(row[c.role]), state: clean(row[c.state]),
+      out.push({ team: normTeam(row[c.team]), title, gubun: clean(row[c.gubun]), field: c.field >= 0 ? clean(row[c.field]) : "", role: clean(row[c.role]), state: clean(row[c.state]),
         labor: toNum(row[c.labor]), indirect: toNum(row[c.indirect]), amount: toNum(row[c.sum]) });
     }
     return out;
@@ -191,32 +192,34 @@
     const perfBy = {};
     Object.keys(P).forEach(s => { perfBy[s] = P[s].reduce((a, x) => a + x.amount, 0); });
     const perf = Object.values(perfBy).reduce((a, b) => a + b, 0);
-    // 기준인건비 대비 팀 전체 실적 (국가과제 + 수탁 + 시험)
-    const rate = payTotal > 0 ? (perf / payTotal * 100).toFixed(1) + "%" : "-";
+    const teamName = TEAM_NAMES[team] || team;
 
     const grades = {};
     people.forEach(p => { grades[p.grade] = (grades[p.grade] || 0) + 1; });
     const gradeTxt = Object.keys(grades).map(g => esc(g) + " " + grades[g]).join(" · ") || "인원 정보 없음";
-    // 윗줄: 인원 · 기준인건비 · 대비 실적 / 아랫줄: 사업 항목별 건수와 실적
-    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건", "실적 " + fmt(perfBy[s]) +
-      (perf > 0 ? " (" + (perfBy[s] / perf * 100).toFixed(1) + "%)" : ""), SHEET_COLORS[s]);
+    // 윗줄: 인원 · ERP 기준인건비 · 팀 실적 / 아랫줄: 사업 항목별 건수와 실적(둘 다 크게)
+    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건 · " + fmtShort(perfBy[s]),
+      "실적 " + fmt(perfBy[s]) + (perf > 0 ? " (" + (perfBy[s] / perf * 100).toFixed(1) + "%)" : ""), SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
-      kpi("👥 " + team + "팀 인원", people.length + "명", gradeTxt) +
-      kpi("💰 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
-      kpi("📈 기준인건비 대비 실적", rate, "팀 실적 " + fmt(perf) + " ÷ 기준인건비 " + fmt(payTotal)) +
+      kpi("👥 " + teamName + " 인원", people.length + "명", gradeTxt) +
+      kpi("💰 ERP 기준 팀 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
+      kpi("📈 " + teamName + " 실적현황", fmtShort(perf), fmt(perf) + " (국가연구개발사업 + 수탁용역 + 시험인증)") +
       sheetCard("국가연구개발사업", "📁") + sheetCard("수탁용역", "🤝") + sheetCard("시험인증", "🧪");
 
-    // 가운데: "책임 2 / 선임 5 / 연구원 1"처럼 직급별 인원을 모두 한 줄씩 (직급이 많으면 글씨를 작게)
-    const short = g => g.replace(/연구원$/, "") || g;
-    const gn = Object.keys(grades).length, gSize = gn <= 4 ? 15 : gn <= 6 ? 13 : 11;
-    const gradeLines = Object.keys(grades).map(g => ({ text: short(g) + " " + grades[g], font: "700 " + gSize + "px 'Malgun Gothic', sans-serif", color: "#1f2937" }));
-    chart("chartGrade", { type: "doughnut", data: { labels: Object.keys(grades), datasets: [{ data: Object.values(grades), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
-      options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" }, centerText: { lines: gradeLines, lineHeight: gSize + 5 } } },
+    // 분야별 과제 (국가연구개발사업의 '분야구분' 열 기준). 가운데에 총 분야 수
+    const fields = {}, fieldAmt = {};
+    P["국가연구개발사업"].forEach(x => { const f = x.field || "미분류"; fields[f] = (fields[f] || 0) + 1; fieldAmt[f] = (fieldAmt[f] || 0) + x.amount; });
+    const nField = Object.keys(fields).filter(f => f !== "미분류").length;
+    chart("chartField", { type: "doughnut", data: { labels: Object.keys(fields), datasets: [{ data: Object.values(fields), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + c.parsed + "건 · " + fmt(fieldAmt[c.label]) } },
+          centerText: { lines: [{ text: "총 분야", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
+                                { text: nField + "개", font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
       plugins: [centerTextPlugin] });
     chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
-          centerText: { lines: [{ text: team + "팀 실적", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
+          centerText: { lines: [{ text: "팀 실적", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
                                 { text: fmtShort(perf), font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
       plugins: [centerTextPlugin] });
 
