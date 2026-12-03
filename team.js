@@ -153,7 +153,6 @@
             (missing.indexOf(PEOPLE_SHEET) >= 0 ? "\n'팀인원현황' 시트가 없으면 인원·기준인건비는 비어 보입니다. 위 ⬇️ 빈 양식으로 시트를 추가해 주세요." : "")) + "</div>";
         }
         document.getElementById("hint").style.display = "none";
-        document.getElementById("dash").style.display = "";
         render();
       } catch (err) {
         box.innerHTML = '<div class="err">' + esc("엑셀 파일을 읽는 중 오류가 발생했습니다.\n" + (err && err.message ? err.message : err)) + "</div>";
@@ -171,8 +170,9 @@
       if (!o || !o.lines || !a) return;
       const ctx = c.ctx, cx = (a.left + a.right) / 2, cy = (a.top + a.bottom) / 2;
       ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      let y = cy - (o.lines.length - 1) * 12;
-      o.lines.forEach(l => { ctx.fillStyle = l.color; ctx.font = l.font; ctx.fillText(l.text, cx, y); y += 24; });
+      const lh = o.lineHeight || 24;
+      let y = cy - (o.lines.length - 1) * lh / 2;
+      o.lines.forEach(l => { ctx.fillStyle = l.color; ctx.font = l.font; ctx.fillText(l.text, cx, y); y += lh; });
       ctx.restore();
     }
   };
@@ -183,7 +183,12 @@
 
   function render() {
     if (!DATA) return;
-    const team = document.getElementById("team").value;
+    const sel = document.getElementById("team"), team = sel.value;
+    // 팀을 고르지 않았으면 결과 대신 "팀을 선택해 주세요" 안내 (기본값 전산으로 잘못 넘어가는 것 방지)
+    sel.classList.toggle("need", !team);
+    document.getElementById("pickTeam").style.display = team ? "none" : "";
+    document.getElementById("dash").style.display = team ? "" : "none";
+    if (!team) { sel.focus(); return; }
     const people = DATA.people.filter(p => p.team === team);
     const P = {};
     Object.keys(DATA.projects).forEach(s => { P[s] = DATA.projects[s].filter(x => x.team === team); });
@@ -206,8 +211,13 @@
       kpi("📈 기준인건비 대비 실적", rate, "팀 실적 " + fmt(perf) + "<br>÷ 기준인건비 " + fmt(payTotal)) +
       sheetCard("국가연구개발사업", "📁") + sheetCard("수탁용역", "🤝") + sheetCard("시험인증", "🧪");
 
+    // 가운데: "책임 2 / 선임 5 / 연구원 1"처럼 직급별 인원을 모두 한 줄씩 (직급이 많으면 글씨를 작게)
+    const short = g => g.replace(/연구원$/, "") || g;
+    const gn = Object.keys(grades).length, gSize = gn <= 4 ? 15 : gn <= 6 ? 13 : 11;
+    const gradeLines = Object.keys(grades).map(g => ({ text: short(g) + " " + grades[g], font: "700 " + gSize + "px 'Malgun Gothic', sans-serif", color: "#1f2937" }));
     chart("chartGrade", { type: "doughnut", data: { labels: Object.keys(grades), datasets: [{ data: Object.values(grades), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } } });
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" }, centerText: { lines: gradeLines, lineHeight: gSize + 5 } } },
+      plugins: [centerTextPlugin] });
     chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
