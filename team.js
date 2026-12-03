@@ -158,6 +158,46 @@
   }
 
   // ---- 화면 ----
+  // 도넛 바깥 이름표: 각 조각에서 선을 빼서 "항목 / 건수 · 금액"을 항상 표시 (마우스 안 올려도 보임)
+  const outLabelPlugin = {
+    id: "outLabels",
+    afterDatasetsDraw(c) {
+      const o = c.options.plugins.outLabels;
+      if (!o || !o.texts) return;
+      const ctx = c.ctx, data = c.data.datasets[0].data, items = [];
+      c.getDatasetMeta(0).data.forEach((arc, i) => {
+        if (!data[i]) return;
+        const { x, y, startAngle, endAngle, outerRadius } = arc.getProps(["x", "y", "startAngle", "endAngle", "outerRadius"], true);
+        const a = (startAngle + endAngle) / 2, right = Math.cos(a) >= 0;
+        items.push({ i, right, x0: x + Math.cos(a) * outerRadius, y0: y + Math.sin(a) * outerRadius,
+          x1: x + Math.cos(a) * (outerRadius + 12), y1: y + Math.sin(a) * (outerRadius + 12), cx: x, r: outerRadius });
+      });
+      // 같은 쪽 이름표끼리 겹치지 않게 위아래로 벌리고, 차트 영역(범례 위) 안에 머물게 함
+      const top = c.chartArea.top + 14, bottom = c.chartArea.bottom - 14, gap = 32;
+      [true, false].forEach(side => {
+        const g = items.filter(t => t.right === side).sort((p, q) => p.y1 - q.y1);
+        g.forEach((t, k) => { t.ly = Math.max(top, k ? Math.max(t.y1, g[k - 1].ly + gap) : t.y1); });
+        for (let k = g.length - 1; k >= 0; k--) {
+          const lim = k === g.length - 1 ? bottom : g[k + 1].ly - gap;
+          if (g[k].ly > lim) g[k].ly = Math.max(top, lim);
+        }
+      });
+      ctx.save();
+      items.forEach(t => {
+        const ex = t.cx + (t.right ? 1 : -1) * (t.r + 18);
+        ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.ly); ctx.lineTo(ex, t.ly); ctx.stroke();
+        ctx.textAlign = t.right ? "left" : "right"; ctx.textBaseline = "middle";
+        const tx = ex + (t.right ? 4 : -4);
+        ctx.fillStyle = c.data.datasets[0].backgroundColor[t.i];
+        ctx.font = "700 12px 'Malgun Gothic', sans-serif"; ctx.fillText(o.texts[t.i][0], tx, t.ly - 8);
+        ctx.fillStyle = "#1f2937";
+        ctx.font = "12px 'Malgun Gothic', sans-serif"; ctx.fillText(o.texts[t.i][1], tx, t.ly + 8);
+      });
+      ctx.restore();
+    }
+  };
+
   // 도넛 가운데 글자 (센터 대시보드와 같은 방식)
   const centerTextPlugin = {
     id: "centerText",
@@ -198,8 +238,7 @@
     people.forEach(p => { grades[p.grade] = (grades[p.grade] || 0) + 1; });
     const gradeTxt = Object.keys(grades).map(g => esc(g) + " " + grades[g]).join(" · ") || "인원 정보 없음";
     // 윗줄: 인원 · ERP 기준인건비 · 팀 실적 / 아랫줄: 사업 항목별 건수와 실적(둘 다 크게)
-    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건 · " + fmtShort(perfBy[s]),
-      "실적 " + fmt(perfBy[s]) + (perf > 0 ? " (" + (perfBy[s] / perf * 100).toFixed(1) + "%)" : ""), SHEET_COLORS[s]);
+    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건 · " + fmt(perfBy[s]), "", SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
       kpi("👥 " + teamName + " 인원", people.length + "명", gradeTxt) +
       kpi("💰 ERP 기준 팀 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
@@ -218,10 +257,12 @@
       plugins: [centerTextPlugin] });
     chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
+        layout: { padding: { left: 105, right: 105, top: 24, bottom: 16 } },
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
+          outLabels: { texts: Object.keys(perfBy).map(s => [({ "국가연구개발사업": "국가과제" }[s] || s) + " " + P[s].length + "건", fmtShort(perfBy[s])]) },
           centerText: { lines: [{ text: "팀 실적", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
                                 { text: fmtShort(perf), font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
-      plugins: [centerTextPlugin] });
+      plugins: [centerTextPlugin, outLabelPlugin] });
 
     lastP = P;
     renderProjects();
@@ -246,7 +287,7 @@
     if (!rows.length) t += '<tr><td colspan="' + cols.length + '" class="c" style="color:#9ca3af;padding:20px;">해당 과제가 없습니다.</td></tr>';
     document.getElementById("projects").innerHTML = t + "</tbody></table>";
   }
-  const kpi = (label, value, sub, color) => '<div class="kpi"' + (color ? ' style="border-top-color:' + color + '"' : "") + '><div class="label">' + label + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + sub + "</div></div>";
+  const kpi = (label, value, sub, color) => '<div class="kpi"' + (color ? ' style="border-top-color:' + color + '"' : "") + '><div class="label">' + label + '</div><div class="value">' + esc(value) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + "</div>";
 
   // ---- 이벤트 ----
   document.getElementById("fileInput").addEventListener("change", e => {
