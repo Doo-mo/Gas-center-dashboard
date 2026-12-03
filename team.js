@@ -202,8 +202,8 @@
       (perf > 0 ? " (" + (perfBy[s] / perf * 100).toFixed(1) + "%)" : ""), SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
       kpi("👥 " + team + "팀 인원", people.length + "명", gradeTxt) +
-      kpi("💰 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? "<br>1인 평균 " + fmt(payTotal / people.length) : "")) +
-      kpi("📈 기준인건비 대비 실적", rate, "팀 실적 " + fmt(perf) + "<br>÷ 기준인건비 " + fmt(payTotal)) +
+      kpi("💰 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
+      kpi("📈 기준인건비 대비 실적", rate, "팀 실적 " + fmt(perf) + " ÷ 기준인건비 " + fmt(payTotal)) +
       sheetCard("국가연구개발사업", "📁") + sheetCard("수탁용역", "🤝") + sheetCard("시험인증", "🧪");
 
     // 가운데: "책임 2 / 선임 5 / 연구원 1"처럼 직급별 인원을 모두 한 줄씩 (직급이 많으면 글씨를 작게)
@@ -220,7 +220,15 @@
                                 { text: fmtShort(perf), font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
       plugins: [centerTextPlugin] });
 
-    // 실적 현황 표 (센터 대시보드처럼 크게)
+    lastP = P;
+    renderProjects();
+  }
+
+  // 실적 현황 표 (센터 대시보드처럼 크게) — 탭을 바꿀 때는 이 표만 다시 그림 (차트는 그대로)
+  let lastP = null;
+  function renderProjects() {
+    const P = lastP;
+    if (!P) return;
     document.getElementById("projTabs").innerHTML = Object.keys(P).map(s =>
       '<button type="button" data-s="' + s + '"' + (s === projTab ? ' class="active"' : "") + ">" + s + " (" + P[s].length + ")</button>").join("");
     const rows = P[projTab];
@@ -258,7 +266,7 @@
   document.getElementById("team").addEventListener("change", render);
   document.getElementById("projTabs").addEventListener("click", e => {
     const b = e.target.closest("button[data-s]");
-    if (b) { projTab = b.getAttribute("data-s"); render(); }
+    if (b) { projTab = b.getAttribute("data-s"); renderProjects(); }
   });
   document.getElementById("btnTemplate").addEventListener("click", () => {
     const ws = XLSX.utils.aoa_to_sheet([["팀", "이름", "직급", "기준인건비(연, 원)", "비고"], ["전산", "홍길동", "책임연구원", 90000000, "예시 — 지우고 입력"]]);
