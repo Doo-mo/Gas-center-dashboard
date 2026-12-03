@@ -163,6 +163,19 @@
   }
 
   // ---- 화면 ----
+  // 도넛 가운데 글자 (센터 대시보드와 같은 방식)
+  const centerTextPlugin = {
+    id: "centerText",
+    afterDraw(c) {
+      const o = c.options.plugins.centerText, a = c.chartArea;
+      if (!o || !o.lines || !a) return;
+      const ctx = c.ctx, cx = (a.left + a.right) / 2, cy = (a.top + a.bottom) / 2;
+      ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      let y = cy - (o.lines.length - 1) * 12;
+      o.lines.forEach(l => { ctx.fillStyle = l.color; ctx.font = l.font; ctx.fillText(l.text, cx, y); y += 24; });
+      ctx.restore();
+    }
+  };
   function chart(id, cfg) {
     if (charts[id]) charts[id].destroy();
     charts[id] = new Chart(document.getElementById(id).getContext("2d"), cfg);
@@ -178,24 +191,29 @@
     const perfBy = {};
     Object.keys(P).forEach(s => { perfBy[s] = P[s].reduce((a, x) => a + x.amount, 0); });
     const perf = Object.values(perfBy).reduce((a, b) => a + b, 0);
-    const nProj = Object.values(P).reduce((a, l) => a + l.length, 0);
     // 기준인건비 대비 팀 전체 실적 (국가과제 + 수탁 + 시험)
     const rate = payTotal > 0 ? (perf / payTotal * 100).toFixed(1) + "%" : "-";
 
     const grades = {};
     people.forEach(p => { grades[p.grade] = (grades[p.grade] || 0) + 1; });
     const gradeTxt = Object.keys(grades).map(g => esc(g) + " " + grades[g]).join(" · ") || "인원 정보 없음";
+    // 윗줄: 인원 · 기준인건비 · 대비 실적 / 아랫줄: 사업 항목별 건수와 실적
+    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건", "실적 " + fmt(perfBy[s]) +
+      (perf > 0 ? " (" + (perfBy[s] / perf * 100).toFixed(1) + "%)" : ""), SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
       kpi("👥 " + team + "팀 인원", people.length + "명", gradeTxt) +
       kpi("💰 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? "<br>1인 평균 " + fmt(payTotal / people.length) : "")) +
-      kpi("📁 수행 과제", nProj + "건", "국가 " + P["국가연구개발사업"].length + " · 수탁 " + P["수탁용역"].length + " · 시험 " + P["시험인증"].length) +
-      kpi("📈 기준인건비 대비 실적", rate, "팀 전체 실적 " + fmt(perf) + " ÷ 기준인건비 " + fmt(payTotal) +
-        "<br>국가 " + fmt(perfBy["국가연구개발사업"]) + " · 수탁 " + fmt(perfBy["수탁용역"]) + " · 시험 " + fmt(perfBy["시험인증"]));
+      kpi("📈 기준인건비 대비 실적", rate, "팀 실적 " + fmt(perf) + "<br>÷ 기준인건비 " + fmt(payTotal)) +
+      sheetCard("국가연구개발사업", "📁") + sheetCard("수탁용역", "🤝") + sheetCard("시험인증", "🧪");
 
     chart("chartGrade", { type: "doughnut", data: { labels: Object.keys(grades), datasets: [{ data: Object.values(grades), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } } });
     chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) } } } } });
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
+          centerText: { lines: [{ text: team + "팀 실적", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
+                                { text: fmtShort(perf), font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
+      plugins: [centerTextPlugin] });
 
     // 인원 표
     let h = "<table><thead><tr><th>이름</th><th>직급</th><th>기준인건비(연)</th><th>비고</th></tr></thead><tbody>";
@@ -219,7 +237,7 @@
     if (!rows.length) t += '<tr><td colspan="' + cols.length + '" class="c" style="color:#9ca3af;padding:20px;">해당 과제가 없습니다.</td></tr>';
     document.getElementById("projects").innerHTML = t + "</tbody></table>";
   }
-  const kpi = (label, value, sub) => '<div class="kpi"><div class="label">' + label + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + sub + "</div></div>";
+  const kpi = (label, value, sub, color) => '<div class="kpi"' + (color ? ' style="border-top-color:' + color + '"' : "") + '><div class="label">' + label + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + sub + "</div></div>";
 
   // ---- 이벤트 ----
   document.getElementById("fileInput").addEventListener("change", e => {
