@@ -62,11 +62,6 @@
     for (let i = start; i < Math.max(end, start + 1) + 3 && i < S.length; i++) if (S[i] && S[i].includes(norm(subKey))) return i;
     return -1;
   }
-  function mask(name) {
-    const s = clean(name);
-    if (!document.getElementById("mask").checked || s.length < 2) return s;
-    return s.length === 2 ? s[0] + "*" : s[0] + "*".repeat(s.length - 2) + s[s.length - 1];
-  }
 
   // ---- 시트 읽기 ----
   function parsePeople(aoa) {
@@ -225,14 +220,7 @@
                                 { text: fmtShort(perf), font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
       plugins: [centerTextPlugin] });
 
-    // 인원 표
-    let h = "<table><thead><tr><th>이름</th><th>직급</th><th>기준인건비(연)</th><th>비고</th></tr></thead><tbody>";
-    h += '<tr class="total"><td class="c">총 ' + people.length + '명</td><td></td><td class="num">' + fmt(payTotal) + "</td><td></td></tr>";
-    h += people.map(p => '<tr><td class="c">' + esc(mask(p.name)) + '</td><td class="c">' + esc(p.grade) + '</td><td class="num">' + fmt(p.pay) + "</td><td>" + esc(p.note) + "</td></tr>").join("");
-    if (!people.length) h += '<tr><td colspan="4" class="c" style="color:#9ca3af;padding:20px;">' + esc(team) + "팀 인원이 없습니다. '팀인원현황' 시트의 팀 칸을 확인해 주세요.</td></tr>";
-    document.getElementById("people").innerHTML = h + "</tbody></table>";
-
-    // 과제 표
+    // 실적 현황 표 (센터 대시보드처럼 크게)
     document.getElementById("projTabs").innerHTML = Object.keys(P).map(s =>
       '<button type="button" data-s="' + s + '"' + (s === projTab ? ' class="active"' : "") + ">" + s + " (" + P[s].length + ")</button>").join("");
     const rows = P[projTab];
@@ -243,7 +231,7 @@
     let t = "<table><thead><tr>" + cols.map(c => "<th>" + c[1] + "</th>").join("") + "</tr></thead><tbody>";
     t += '<tr class="total">' + cols.map((c, i) => c[2] ? '<td class="num">' + fmt(rows.reduce((a, x) => a + x[c[0]], 0)) + "</td>" : "<td>" + (i === 0 ? "총 " + rows.length + "건" : "") + "</td>").join("") + "</tr>";
     t += rows.map(x => "<tr>" + cols.map(c => c[2] ? '<td class="num">' + fmt(x[c[0]]) + "</td>" :
-      '<td' + (c[0] === "title" ? "" : ' class="c"') + ">" + esc(c[0] === "person" ? mask(x.person) : x[c[0]] || "-") + "</td>").join("") + "</tr>").join("");
+      '<td' + (c[0] === "title" ? "" : ' class="c"') + ">" + esc(x[c[0]] || "-") + "</td>").join("") + "</tr>").join("");
     if (!rows.length) t += '<tr><td colspan="' + cols.length + '" class="c" style="color:#9ca3af;padding:20px;">해당 과제가 없습니다.</td></tr>';
     document.getElementById("projects").innerHTML = t + "</tbody></table>";
   }
@@ -268,7 +256,6 @@
     document.getElementById("fileName").textContent = f.name; readFile(f);
   });
   document.getElementById("team").addEventListener("change", render);
-  document.getElementById("mask").addEventListener("change", render);
   document.getElementById("projTabs").addEventListener("click", e => {
     const b = e.target.closest("button[data-s]");
     if (b) { projTab = b.getAttribute("data-s"); render(); }
