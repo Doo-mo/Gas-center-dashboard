@@ -40,13 +40,17 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
   .card h3 { margin: 0 0 12px; font-size: 14px; }
   .chart-host { position: relative; height: 260px; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .tabs button { border: 1px solid var(--line); background: #fff; padding: 6px 12px; border-radius: 999px; font-size: 13px; cursor: pointer; }
-  .tabs button.active { background: #059669; border-color: #059669; color: #fff; }
-  .scroll { overflow: auto; max-height: 520px; }
-  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
-  th { position: sticky; top: 0; background: #f3f4f6; padding: 7px 8px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); }
-  td { padding: 6px 8px; border-bottom: 1px solid #f1f3f5; vertical-align: top; }
+  /* 실적 현황 표: 센터 대시보드 전체 목록처럼 넓게 */
+  .table-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+  .table-head { padding: 14px 18px 0; }
+  .table-head h3 { margin: 0; font-size: 15px; }
+  .table-tabs { display: flex; border-bottom: 1px solid var(--line); background: #f9fafb; margin-top: 10px; overflow-x: auto; }
+  .table-tabs button { border: none; background: none; padding: 13px 20px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+  .table-tabs button.active { color: #059669; border-bottom-color: #059669; background: #fff; }
+  .scroll { overflow: auto; max-height: 600px; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+  th { position: sticky; top: 0; z-index: 2; background: #f3f4f6; padding: 9px 10px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 10px; border-bottom: 1px solid #f1f3f5; vertical-align: top; }
   td.num { text-align: right; white-space: nowrap; }
   td.c { text-align: center; white-space: nowrap; }
   tr.total td { background: #ecfdf5; font-weight: 800; color: #065f46; }
@@ -69,15 +73,13 @@
     <span class="drop-guide">또는 엑셀 파일을 화면에 끌어놓으세요</span>
     <span id="fileName">선택된 파일 없음</span>
     <label class="ctl">팀 <select id="team"><option value="">팀 선택</option><option>전산</option><option>탄소</option><option>극저온</option></select></label>
-    <label class="ctl"><input type="checkbox" id="mask" checked /> 이름 가리기</label>
     <button class="btn" id="btnTemplate" type="button">⬇️ 팀인원현황 빈 양식</button>
   </div>
   <div id="msgBox"></div>
   <div id="hint" class="hint">사용 방법
 1. 실적 엑셀에 <b>'팀인원현황'</b> 시트를 추가합니다. (위 <b>⬇️ 빈 양식</b>을 내려받아 시트를 복사해 넣으면 됩니다)
    열: 팀 · 이름 · 직급 · 기준인건비(연, 원) · 비고 — 기준인건비는 직접 입력합니다.
-2. 그 실적 엑셀을 <b>📁 선택</b>하거나 화면에 <b>끌어놓고</b> 팀을 고르면, 팀 인원·직급·기준인건비와 팀 과제(국가연구개발사업·수탁용역·시험인증)가 한 화면에 나옵니다.
-3. 화면을 공유할 때는 <b>이름 가리기</b>를 켜 두세요. (예: 홍길동 → 홍*동)</div>
+2. 그 실적 엑셀을 <b>📁 선택</b>하거나 화면에 <b>끌어놓고</b> 팀을 고르면, 팀 인원·직급·기준인건비와 팀 과제(국가연구개발사업·수탁용역·시험인증)가 한 화면에 나옵니다.</div>
   <div id="pickTeam" class="pick" style="display:none;">⚠️ 팀을 선택해 주세요. (위의 <b>팀</b> 목록에서 전산 · 탄소 · 극저온 중 하나를 고르면 바로 나옵니다)</div>
   <div id="dash" style="display:none;">
     <div class="kpis" id="kpis"></div>
@@ -85,9 +87,10 @@
       <div class="card"><h3>직급별 인원</h3><div class="chart-host"><canvas id="chartGrade"></canvas></div></div>
       <div class="card"><h3>사업 항목별 팀 실적</h3><div class="chart-host"><canvas id="chartSheet"></canvas></div></div>
     </div>
-    <div class="grid2">
-      <div class="card"><h3>인원 · 기준인건비</h3><div class="scroll" id="people"></div></div>
-      <div class="card"><h3>과제 현황</h3><div class="tabs" id="projTabs"></div><div class="scroll" id="projects"></div></div>
+    <div class="table-card">
+      <div class="table-head"><h3>📋 실적 현황</h3></div>
+      <div class="table-tabs" id="projTabs"></div>
+      <div class="scroll" id="projects"></div>
     </div>
   </div>
 </div>
