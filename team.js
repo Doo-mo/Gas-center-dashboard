@@ -83,6 +83,11 @@
     }
     return out;
   }
+  // 엑셀 '비고' 등에 "건수제외"라고 적은 행은 건수에서만 빼고 금액은 그대로 (예: 같은 시험을 여러 번 나눠 입금한 행)
+  const noCountRow = row => row.some(v => /건수\s*제외/.test(String(v == null ? "" : v)));
+  // 건수 = 건수제외 표시 행을 뺀 뒤, 같은 key(국가연구개발사업은 과제명)는 1건으로
+  const countOf = rows => new Set(rows.filter(x => !x.noCount).map(x => x.key)).size;
+
   function parseNRND(aoa) {
     const h = findHeaderRow(aoa, ["순번", "구분", "팀", "과제명", "주관기관", "역할", "당해년도", "사업비", "진행상태"]);
     const H = aoa[h] || [], S = aoa[h + 1] || [];
@@ -94,7 +99,8 @@
       const row = aoa[r] || [];
       const title = clean(row[c.title]);
       if (!title || isTotalRow(row)) continue;
-      out.push({ team: normTeam(row[c.team]), title, gubun: clean(row[c.gubun]), field: c.field >= 0 ? clean(row[c.field]) : "", role: clean(row[c.role]), state: clean(row[c.state]),
+      // 건수: 과제명이 같은 행(연차가 연내 종료돼 두 줄인 과제 등)은 1건 — 금액은 행마다 그대로 합산
+      out.push({ key: "T:" + title.replace(/\s/g, ""), noCount: noCountRow(row), team: normTeam(row[c.team]), title, gubun: clean(row[c.gubun]), field: c.field >= 0 ? clean(row[c.field]) : "", role: clean(row[c.role]), state: clean(row[c.state]),
         labor: toNum(row[c.labor]), indirect: toNum(row[c.indirect]), amount: toNum(row[c.sum]) });
     }
     return out;
@@ -109,7 +115,7 @@
       const row = aoa[r] || [];
       const title = clean(row[c.name]);
       if (!title || isTotalRow(row)) continue;
-      out.push({ team: normTeam(row[c.team]), title, company: clean(row[c.company]), person: clean(row[c.person]),
+      out.push({ key: "R:" + r, noCount: noCountRow(row), team: normTeam(row[c.team]), title, company: clean(row[c.company]), person: clean(row[c.person]),
         labor: toNum(row[c.labor]), amount: toNum(row[c.amount]) });
     }
     return out;
@@ -124,7 +130,7 @@
       const row = aoa[r] || [];
       const title = clean(row[c.name]);
       if (!title || isTotalRow(row)) continue;
-      out.push({ team: "극저온", title, company: clean(row[c.company]), person: clean(row[c.person]), labor: 0, amount: toNum(row[c.fee]) });
+      out.push({ key: "R:" + r, noCount: noCountRow(row), team: "극저온", title, company: clean(row[c.company]), person: clean(row[c.person]), labor: 0, amount: toNum(row[c.fee]) });
     }
     return out;
   }
@@ -291,7 +297,7 @@
     // 직급마다 한 줄: "책임연구원 3 (이름, 이름, …)" — 이름은 엑셀 '팀인원현황' 시트 순서대로
     const gradeTxt = Object.keys(grades).map(g => esc(g) + " " + grades[g].length + " (" + grades[g].map(esc).join(", ") + ")").join("<br>") || "인원 정보 없음";
     // 윗줄: 인원 · ERP 기준인건비 · 팀 실적 / 아랫줄: 사업 항목별 건수와 실적(둘 다 크게)
-    const sheetCard = (s, icon, note) => kpi(icon + " " + s + note, P[s].length + "건 · " + fmt(perfBy[s]), "", SHEET_COLORS[s]);
+    const sheetCard = (s, icon, note) => kpi(icon + " " + s + note, countOf(P[s]) + "건 · " + fmt(perfBy[s]), "", SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
       kpi("👥 " + teamName + " 인원", people.length + "명", gradeTxt) +
       kpi("💰 ERP 기준 팀 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
@@ -300,7 +306,9 @@
 
     // 분야별 과제 (국가연구개발사업의 '분야구분' 열 기준). 가운데에 총 분야 수
     const fields = {}, fieldAmt = {};
-    P["국가연구개발사업"].forEach(x => { const f = x.field || "미분류"; fields[f] = (fields[f] || 0) + 1; fieldAmt[f] = (fieldAmt[f] || 0) + x.amount; });
+    const fieldRows = {};
+    P["국가연구개발사업"].forEach(x => { const f = x.field || "미분류"; (fieldRows[f] = fieldRows[f] || []).push(x); fieldAmt[f] = (fieldAmt[f] || 0) + x.amount; });
+    Object.keys(fieldRows).forEach(f => { fields[f] = countOf(fieldRows[f]); });
     const nField = Object.keys(fields).filter(f => f !== "미분류").length;
     chart("chartField", { type: "doughnut", data: { labels: Object.keys(fields), datasets: [{ data: Object.values(fields), backgroundColor: fieldColors(Object.keys(fields)), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
@@ -315,7 +323,7 @@
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
         layout: { padding: { top: 50, bottom: 22 } },
         plugins: { legend: LEGEND, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
-          outLabels: { texts: Object.keys(perfBy).map(s => [s, P[s].length + "건, " + fmtShort(perfBy[s])]) },
+          outLabels: { texts: Object.keys(perfBy).map(s => [s, countOf(P[s]) + "건, " + fmtShort(perfBy[s])]) },
           centerText: { lines: [{ text: "팀 실적", font: "13px 'Malgun Gothic', sans-serif", color: "#6b7280" },
                                 { text: fmtShort(perf), font: "800 24px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
       plugins: [centerTextPlugin, outLabelPlugin, fitRadiusPlugin] });
@@ -330,14 +338,14 @@
     const P = lastP;
     if (!P) return;
     document.getElementById("projTabs").innerHTML = Object.keys(P).map(s =>
-      '<button type="button" data-s="' + s + '"' + (s === projTab ? ' class="active"' : "") + ">" + s + " (" + P[s].length + ")</button>").join("");
+      '<button type="button" data-s="' + s + '"' + (s === projTab ? ' class="active"' : "") + ">" + s + " (" + countOf(P[s]) + ")</button>").join("");
     const rows = P[projTab];
     const isN = projTab === "국가연구개발사업";
     const cols = isN ? [["title", "과제명"], ["gubun", "구분"], ["role", "역할"], ["state", "진행상태"], ["labor", "인건비", 1], ["indirect", "간접비", 1], ["amount", "당해 사업비 합계", 1]]
       : projTab === "수탁용역" ? [["title", "계약명"], ["company", "업체명"], ["person", "담당"], ["labor", "인건비(A)", 1], ["amount", "총 인정실적", 1]]
       : [["title", "시험/용역"], ["company", "업체명"], ["person", "담당"], ["amount", "시험수수료", 1]];
     let t = "<table><thead><tr>" + cols.map(c => "<th>" + c[1] + "</th>").join("") + "</tr></thead><tbody>";
-    t += '<tr class="total">' + cols.map((c, i) => c[2] ? '<td class="num">' + fmt(rows.reduce((a, x) => a + x[c[0]], 0)) + "</td>" : "<td>" + (i === 0 ? "총 " + rows.length + "건" : "") + "</td>").join("") + "</tr>";
+    t += '<tr class="total">' + cols.map((c, i) => c[2] ? '<td class="num">' + fmt(rows.reduce((a, x) => a + x[c[0]], 0)) + "</td>" : "<td>" + (i === 0 ? "총 " + countOf(rows) + "건" + (countOf(rows) !== rows.length ? " (" + rows.length + "행)" : "") : "") + "</td>").join("") + "</tr>";
     t += rows.map(x => "<tr>" + cols.map(c => c[2] ? '<td class="num">' + fmt(x[c[0]]) + "</td>" :
       '<td' + (c[0] === "title" ? "" : ' class="c"') + ">" + esc(x[c[0]] || "-") + "</td>").join("") + "</tr>").join("");
     if (!rows.length) t += '<tr><td colspan="' + cols.length + '" class="c" style="color:#9ca3af;padding:20px;">해당 과제가 없습니다.</td></tr>';
