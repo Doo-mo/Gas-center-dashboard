@@ -56,6 +56,7 @@
   td.num { text-align: right; white-space: nowrap; }
   td.c { text-align: center; white-space: nowrap; }
   tr.total td { background: #ecfdf5; font-weight: 800; color: #065f46; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2,1fr); } }
   @media (max-width: 560px) { .kpis { grid-template-columns: 1fr; } .chart-host { height: 270px; } }
   @media (max-width: 920px) { .grid2 { grid-template-columns: 1fr; } }
 </style>
@@ -100,6 +101,6 @@
   </div>
 </div>
 <!-- ?v= 는 배포할 때마다 바꿔서 브라우저가 예전 파일을 쓰지 않게 함 -->
-<script src="team.js?v=20261203-8"></script>
+<script src="team.js?v=20261203-12"></script>
 </body>
 </html>

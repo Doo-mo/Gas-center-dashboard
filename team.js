@@ -166,7 +166,7 @@
     id: "outLabels",
     afterDatasetsDraw(c) {
       const o = c.options.plugins.outLabels;
-      if (!o || !o.texts) return;
+      if (!o || !o.texts || c.$narrow) return;  // 아주 좁은 화면은 선 이름표 대신 범례에 건수·금액 표시
       const ctx = c.ctx, data = c.data.datasets[0].data, items = [];
       c.getDatasetMeta(0).data.forEach((arc, i) => {
         if (!data[i]) return;
@@ -176,7 +176,7 @@
           y1: y + Math.sin(a) * (outerRadius + 12), cx: x, cy: y, r: outerRadius });
       });
       // 같은 쪽 이름표끼리 겹치지 않게 벌림: 위쪽 절반은 위로, 아래쪽 절반은 아래로 (도넛 위·아래 여백까지 사용)
-      const top = c.chartArea.top - 34, bottom = c.chartArea.bottom + 6, gap = 34;  // 글자가 캔버스 위·범례에 닿지 않는 범위
+      const top = c.chartArea.top - 34, bottom = c.chartArea.bottom + 6, gap = 44;  // 글자가 캔버스 위·범례에 닿지 않는 범위
       [true, false].forEach(side => {
         const up = items.filter(t => t.right === side && t.y1 < t.cy).sort((p, q) => q.y1 - p.y1);
         const dn = items.filter(t => t.right === side && t.y1 >= t.cy).sort((p, q) => p.y1 - q.y1);
@@ -188,8 +188,7 @@
         all.forEach((t, k) => { t.ly = Math.min(t.ly, bottom - (all.length - 1 - k) * gap); });
       });
       ctx.save();
-      const labelW = Math.max(0, ...items.map(t => { ctx.font = "700 13px 'Malgun Gothic', sans-serif"; const w1 = ctx.measureText(o.texts[t.i][0]).width;
-        ctx.font = "13px 'Malgun Gothic', sans-serif"; return Math.max(w1, ctx.measureText(o.texts[t.i][1]).width); }));
+      const labelW = measureLabels(ctx, o.texts);
       items.forEach(t => {
         // 선: 조각 끝에서 대각선 하나 → 가로선 하나. 대각선이 도넛 안으로 들어가지 않도록 꺾는 점을 바깥쪽으로 잡음
         // (원 위의 점에서 바깥쪽을 향해 나가는 직선은 원 안으로 들어가지 않음: (꺾는점 - 시작점)·(시작점 - 중심) ≥ 0)
@@ -214,11 +213,22 @@
   };
 
   // 이름표 자리: 좌우 여백(padding)을 주면 범례까지 좁아져 여러 줄이 되므로, 대신 도넛 크기를 화면 폭에 맞춰 줄임
+  // 이름표 글자 폭 (두 줄 중 넓은 쪽)
+  function measureLabels(ctx, texts) {
+    ctx.save();
+    const w = Math.max(0, ...texts.map(t => { ctx.font = "700 13px 'Malgun Gothic', sans-serif"; const w1 = ctx.measureText(t[0]).width;
+      ctx.font = "13px 'Malgun Gothic', sans-serif"; return Math.max(w1, ctx.measureText(t[1]).width); }));
+    ctx.restore();
+    return w;
+  }
+  // 도넛 크기: 좌우에 이름표 글자 폭 + 선 자리를 남김. 폰처럼 좁은 화면(차트 폭 480px 미만)은 그 자리가 안 나오므로
+  // 선 이름표를 끄고(c.$narrow) 범례를 세로 목록으로 바꿔 건수·금액을 붙여 보여줌
   const fitRadiusPlugin = {
     id: "fitRadius",
     beforeUpdate(c) {
-      // 좌우에 이름표 글자 폭(약 95px)+선 자리를 남기고, 위아래는 여백·범례를 뺀 높이 안에서
-      const r = Math.max(50, Math.min(c.width / 2 - 125, (c.height - 125) / 2));
+      const o = c.options.plugins.outLabels, hr = (c.height - 125) / 2;
+      c.$narrow = c.width < 480;
+      const r = c.$narrow || !o || !o.texts ? Math.min(c.width / 2 - 10, hr) : Math.max(50, Math.min(c.width / 2 - measureLabels(c.ctx, o.texts) - 30, hr));
       c.data.datasets.forEach(d => { d.radius = r; });
     }
   };
@@ -226,7 +236,11 @@
   // 범례: 그래프와 조금 띄우고(padding), 색 상자를 작게 해서 한 줄로
   // (Chart.js는 범례 항목을 '제목 높이' 아래부터 그리므로, 빈 제목의 여백으로 그래프와의 간격을 만듦)
   const LEGEND = { position: "bottom", title: { display: true, text: "", font: { size: 1 }, padding: { top: 16, bottom: 0 } },
-                   labels: { boxWidth: 13, boxHeight: 13, padding: 10, font: { size: 13 } } };
+                   labels: { boxWidth: 13, boxHeight: 13, padding: 10, font: { size: 13 },
+                     generateLabels: c => {
+                       const items = Chart.overrides.doughnut.plugins.legend.labels.generateLabels(c), o = c.options.plugins.outLabels;
+                       return c.$narrow && o && o.texts ? items.map(it => Object.assign(it, { text: it.text + " " + o.texts[it.index][1] })) : items;
+                     } } };
 
   // 도넛 가운데 글자 (센터 대시보드와 같은 방식)
   const centerTextPlugin = {
@@ -273,15 +287,16 @@
     const teamName = TEAM_NAMES[team] || team;
 
     const grades = {};
-    people.forEach(p => { grades[p.grade] = (grades[p.grade] || 0) + 1; });
-    const gradeTxt = Object.keys(grades).map(g => esc(g) + " " + grades[g]).join(" · ") || "인원 정보 없음";
+    people.forEach(p => { (grades[p.grade] = grades[p.grade] || []).push(p.name); });
+    // 직급마다 한 줄: "책임연구원 3 (이름, 이름, …)" — 이름은 엑셀 '팀인원현황' 시트 순서대로
+    const gradeTxt = Object.keys(grades).map(g => esc(g) + " " + grades[g].length + " (" + grades[g].map(esc).join(", ") + ")").join("<br>") || "인원 정보 없음";
     // 윗줄: 인원 · ERP 기준인건비 · 팀 실적 / 아랫줄: 사업 항목별 건수와 실적(둘 다 크게)
-    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건 · " + fmt(perfBy[s]), "", SHEET_COLORS[s]);
+    const sheetCard = (s, icon, note) => kpi(icon + " " + s + note, P[s].length + "건 · " + fmt(perfBy[s]), "", SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
       kpi("👥 " + teamName + " 인원", people.length + "명", gradeTxt) +
       kpi("💰 ERP 기준 팀 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
       kpi("📈 " + teamName + " 실적현황", fmtShort(perf), fmt(perf) + " (국가연구개발사업 + 수탁용역 + 시험인증)") +
-      sheetCard("국가연구개발사업", "📁") + sheetCard("수탁용역", "🤝") + sheetCard("시험인증", "🧪");
+      sheetCard("국가연구개발사업", "📁", "(인·간접비)") + sheetCard("수탁용역", "🤝", "(인·간접비)") + sheetCard("시험인증", "🧪", "(재료비 제외)");
 
     // 분야별 과제 (국가연구개발사업의 '분야구분' 열 기준). 가운데에 총 분야 수
     const fields = {}, fieldAmt = {};
@@ -296,11 +311,11 @@
                                 { text: nField + "개", font: "800 24px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
       plugins: [centerTextPlugin, outLabelPlugin, fitRadiusPlugin] });
     document.getElementById("sheetTitle").textContent = "사업 항목별 " + teamName + " 실적";
-    chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy).map(s => ({ "국가연구개발사업": "국가과제" }[s] || s)), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
+    chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
         layout: { padding: { top: 50, bottom: 22 } },
         plugins: { legend: LEGEND, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
-          outLabels: { texts: Object.keys(perfBy).map(s => [{ "국가연구개발사업": "국가과제" }[s] || s, P[s].length + "건, " + fmtShort(perfBy[s])]) },
+          outLabels: { texts: Object.keys(perfBy).map(s => [s, P[s].length + "건, " + fmtShort(perfBy[s])]) },
           centerText: { lines: [{ text: "팀 실적", font: "13px 'Malgun Gothic', sans-serif", color: "#6b7280" },
                                 { text: fmtShort(perf), font: "800 24px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
       plugins: [centerTextPlugin, outLabelPlugin, fitRadiusPlugin] });
