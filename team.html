@@ -6,6 +6,7 @@
 <title>가스연료기술센터 팀 현황</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <style>
   :root { --bg: #f4f6fa; --card: #fff; --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb; --accent: #2563eb; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04); }
   * { box-sizing: border-box; }
@@ -26,6 +27,7 @@
   .ctl select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; background: #fff; }
   .ctl select.need { border: 2px solid #dc2626; background: #fef2f2; }
   .pick { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 12px; padding: 24px; text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 16px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
   .btn { border: 1px solid var(--line); background: #fff; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .hint, .err, .notice { border-radius: 12px; padding: 16px 20px; font-size: 13px; line-height: 1.7; margin-bottom: 16px; white-space: pre-line; }
   .hint { background: #ecfdf5; border: 1px dashed #6ee7b7; color: #065f46; }
@@ -74,6 +76,7 @@
     <span id="fileName">선택된 파일 없음</span>
     <label class="ctl">팀 <select id="team"><option value="">팀 선택</option><option value="극저온">극저온시스템연구팀</option><option value="전산">전산엔지니어링연구팀</option><option value="탄소">탄소중립기술연구팀</option></select></label>
     <button class="btn" id="btnTemplate" type="button">⬇️ 팀인원현황 빈 양식</button>
+    <button class="btn" id="btnCapture" type="button" style="display:none;">🖼️ 화면 캡처</button>
   </div>
   <div id="msgBox"></div>
   <div id="hint" class="hint">사용 방법
@@ -82,10 +85,12 @@
 2. 그 실적 엑셀을 <b>📁 선택</b>하거나 화면에 <b>끌어놓고</b> 팀을 고르면, 팀 인원·직급·기준인건비와 팀 과제(국가연구개발사업·수탁용역·시험인증)가 한 화면에 나옵니다.</div>
   <div id="pickTeam" class="pick" style="display:none;">⚠️ 팀을 선택해 주세요. (위의 <b>팀</b> 목록에서 극저온시스템연구팀 · 전산엔지니어링연구팀 · 탄소중립기술연구팀 중 하나를 고르면 바로 나옵니다)</div>
   <div id="dash" style="display:none;">
+    <div id="captureArea"><!-- 화면 캡처 범위: 카드 + 그래프 (아래 표는 제외) -->
     <div class="kpis" id="kpis"></div>
     <div class="grid2">
       <div class="card"><h3>분야별 과제 (국가연구개발사업)</h3><div class="chart-host"><canvas id="chartField"></canvas></div></div>
-      <div class="card"><h3>사업 항목별 팀 실적</h3><div class="chart-host"><canvas id="chartSheet"></canvas></div></div>
+      <div class="card"><h3 id="sheetTitle">사업 항목별 팀 실적</h3><div class="chart-host"><canvas id="chartSheet"></canvas></div></div>
+    </div>
     </div>
     <div class="table-card">
       <div class="table-head"><h3>📋 실적 현황</h3></div>
@@ -95,6 +100,6 @@
   </div>
 </div>
 <!-- ?v= 는 배포할 때마다 바꿔서 브라우저가 예전 파일을 쓰지 않게 함 -->
-<script src="team.js?v=20261203-5"></script>
+<script src="team.js?v=20261203-6"></script>
 </body>
 </html>

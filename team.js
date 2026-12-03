@@ -169,8 +169,8 @@
         if (!data[i]) return;
         const { x, y, startAngle, endAngle, outerRadius } = arc.getProps(["x", "y", "startAngle", "endAngle", "outerRadius"], true);
         const a = (startAngle + endAngle) / 2, right = Math.cos(a) >= 0;
-        items.push({ i, right, x0: x + Math.cos(a) * outerRadius, y0: y + Math.sin(a) * outerRadius,
-          x1: x + Math.cos(a) * (outerRadius + 12), y1: y + Math.sin(a) * (outerRadius + 12), cx: x, r: outerRadius });
+        items.push({ i, right, a, x0: x + Math.cos(a) * outerRadius, y0: y + Math.sin(a) * outerRadius,
+          y1: y + Math.sin(a) * (outerRadius + 12), cx: x, cy: y, r: outerRadius });
       });
       // 같은 쪽 이름표끼리 겹치지 않게 위아래로 벌리고, 차트 영역(범례 위) 안에 머물게 함
       const top = c.chartArea.top + 14, bottom = c.chartArea.bottom - 14, gap = 32;
@@ -184,9 +184,17 @@
       });
       ctx.save();
       items.forEach(t => {
-        const ex = t.cx + (t.right ? 1 : -1) * (t.r + 18);
+        // 선이 도넛을 가로지르지 않도록: 조각 끝 → 바깥 원(R)으로 나와 원을 따라 돈 뒤 → 이름표 높이에서 가로로
+        const R = t.r + 12, ex = t.cx + (t.right ? 1 : -1) * (R + 6), dy = t.ly - t.cy;
+        let a = Math.atan2(Math.sin(t.a), Math.cos(t.a)), a2;
+        if (!t.right && a < 0) a += 2 * Math.PI;
+        if (Math.abs(dy) <= R) a2 = t.right ? Math.asin(dy / R) : Math.PI - Math.asin(dy / R);
+        else a2 = dy > 0 ? Math.PI / 2 : (t.right ? -Math.PI / 2 : 3 * Math.PI / 2);
         ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.ly); ctx.lineTo(ex, t.ly); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(t.x0, t.y0);
+        ctx.arc(t.cx, t.cy, R, a, a2, a2 < a);
+        if (Math.abs(dy) > R) ctx.lineTo(t.cx, t.ly);
+        ctx.lineTo(ex, t.ly); ctx.stroke();
         ctx.textAlign = t.right ? "left" : "right"; ctx.textBaseline = "middle";
         const tx = ex + (t.right ? 4 : -4);
         ctx.fillStyle = c.data.datasets[0].backgroundColor[t.i];
@@ -224,6 +232,7 @@
     sel.classList.toggle("need", !team);
     document.getElementById("pickTeam").style.display = team ? "none" : "";
     document.getElementById("dash").style.display = team ? "" : "none";
+    document.getElementById("btnCapture").style.display = team ? "" : "none";
     if (!team) { sel.focus(); return; }
     const people = DATA.people.filter(p => p.team === team);
     const P = {};
@@ -251,10 +260,13 @@
     const nField = Object.keys(fields).filter(f => f !== "미분류").length;
     chart("chartField", { type: "doughnut", data: { labels: Object.keys(fields), datasets: [{ data: Object.values(fields), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
+        layout: { padding: { left: 105, right: 105, top: 24, bottom: 16 } },
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + c.parsed + "건 · " + fmt(fieldAmt[c.label]) } },
+          outLabels: { texts: Object.keys(fields).map(f => [f + " " + fields[f] + "건", fmtShort(fieldAmt[f])]) },
           centerText: { lines: [{ text: "총 분야", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
                                 { text: nField + "개", font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
-      plugins: [centerTextPlugin] });
+      plugins: [centerTextPlugin, outLabelPlugin] });
+    document.getElementById("sheetTitle").textContent = "사업 항목별 " + teamName + " 실적";
     chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
         layout: { padding: { left: 105, right: 105, top: 24, bottom: 16 } },
@@ -311,6 +323,20 @@
   document.getElementById("projTabs").addEventListener("click", e => {
     const b = e.target.closest("button[data-s]");
     if (b) { projTab = b.getAttribute("data-s"); renderProjects(); }
+  });
+  // 화면 캡처: 센터 대시보드와 같은 방식 — 카드 + 그래프만 PNG로 저장 (아래 표 제외)
+  document.getElementById("btnCapture").addEventListener("click", () => {
+    const b = document.getElementById("btnCapture"), d = new Date(), p = n => String(n).padStart(2, "0");
+    const team = document.getElementById("team").value;
+    b.disabled = true;
+    html2canvas(document.getElementById("captureArea"), { scale: 2, backgroundColor: "#f4f6fa", useCORS: true }).then(canvas => {
+      const a = document.createElement("a");
+      a.download = (TEAM_NAMES[team] || team) + "_팀현황_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + ".png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    }).catch(err => {
+      document.getElementById("msgBox").innerHTML = '<div class="err">' + esc("화면 캡처 중 오류가 발생했습니다.\n" + (err && err.message ? err.message : err)) + "</div>";
+    }).finally(() => { b.disabled = false; });
   });
   document.getElementById("btnTemplate").addEventListener("click", () => {
     const ws = XLSX.utils.aoa_to_sheet([["팀", "이름", "직급", "기준인건비(연, 원)", "비고"], ["전산", "홍길동", "책임연구원", 90000000, "예시 — 지우고 입력"]]);
