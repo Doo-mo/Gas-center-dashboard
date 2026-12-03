@@ -163,6 +163,19 @@
   }
 
   // ---- 화면 ----
+  // 도넛 가운데 글자 (센터 대시보드와 같은 방식)
+  const centerTextPlugin = {
+    id: "centerText",
+    afterDraw(c) {
+      const o = c.options.plugins.centerText, a = c.chartArea;
+      if (!o || !o.lines || !a) return;
+      const ctx = c.ctx, cx = (a.left + a.right) / 2, cy = (a.top + a.bottom) / 2;
+      ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      let y = cy - (o.lines.length - 1) * 12;
+      o.lines.forEach(l => { ctx.fillStyle = l.color; ctx.font = l.font; ctx.fillText(l.text, cx, y); y += 24; });
+      ctx.restore();
+    }
+  };
   function chart(id, cfg) {
     if (charts[id]) charts[id].destroy();
     charts[id] = new Chart(document.getElementById(id).getContext("2d"), cfg);
@@ -195,7 +208,11 @@
     chart("chartGrade", { type: "doughnut", data: { labels: Object.keys(grades), datasets: [{ data: Object.values(grades), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } } });
     chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) } } } } });
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
+          centerText: { lines: [{ text: team + "팀 실적", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
+                                { text: fmtShort(perf), font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
+      plugins: [centerTextPlugin] });
 
     // 인원 표
     let h = "<table><thead><tr><th>이름</th><th>직급</th><th>기준인건비(연)</th><th>비고</th></tr></thead><tbody>";
