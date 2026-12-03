@@ -276,12 +276,12 @@
     people.forEach(p => { grades[p.grade] = (grades[p.grade] || 0) + 1; });
     const gradeTxt = Object.keys(grades).map(g => esc(g) + " " + grades[g]).join(" · ") || "인원 정보 없음";
     // 윗줄: 인원 · ERP 기준인건비 · 팀 실적 / 아랫줄: 사업 항목별 건수와 실적(둘 다 크게)
-    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건 · " + fmt(perfBy[s]), "", SHEET_COLORS[s]);
+    const sheetCard = (s, icon, note) => kpi(icon + " " + s + note, P[s].length + "건 · " + fmt(perfBy[s]), "", SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
       kpi("👥 " + teamName + " 인원", people.length + "명", gradeTxt) +
       kpi("💰 ERP 기준 팀 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
       kpi("📈 " + teamName + " 실적현황", fmtShort(perf), fmt(perf) + " (국가연구개발사업 + 수탁용역 + 시험인증)") +
-      sheetCard("국가연구개발사업", "📁") + sheetCard("수탁용역", "🤝") + sheetCard("시험인증", "🧪");
+      sheetCard("국가연구개발사업", "📁", "(인·간접비)") + sheetCard("수탁용역", "🤝", "(인·간접비)") + sheetCard("시험인증", "🧪", "(재료비 제외)");
 
     // 분야별 과제 (국가연구개발사업의 '분야구분' 열 기준). 가운데에 총 분야 수
     const fields = {}, fieldAmt = {};
