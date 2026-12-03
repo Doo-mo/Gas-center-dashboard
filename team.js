@@ -202,8 +202,8 @@
       (perf > 0 ? " (" + (perfBy[s] / perf * 100).toFixed(1) + "%)" : ""), SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
       kpi("👥 " + team + "팀 인원", people.length + "명", gradeTxt) +
-      kpi("💰 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? "<br>1인 평균 " + fmt(payTotal / people.length) : "")) +
-      kpi("📈 기준인건비 대비 실적", rate, "팀 실적 " + fmt(perf) + "<br>÷ 기준인건비 " + fmt(payTotal)) +
+      kpi("💰 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
+      kpi("📈 기준인건비 대비 실적", rate, "팀 실적 " + fmt(perf) + " ÷ 기준인건비 " + fmt(payTotal)) +
       sheetCard("국가연구개발사업", "📁") + sheetCard("수탁용역", "🤝") + sheetCard("시험인증", "🧪");
 
     // 가운데: "책임 2 / 선임 5 / 연구원 1"처럼 직급별 인원을 모두 한 줄씩 (직급이 많으면 글씨를 작게)
