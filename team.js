@@ -175,12 +175,12 @@
     const P = {};
     Object.keys(DATA.projects).forEach(s => { P[s] = DATA.projects[s].filter(x => x.team === team); });
     const payTotal = people.reduce((a, p) => a + p.pay, 0);
-    const laborTotal = P["국가연구개발사업"].reduce((a, x) => a + x.labor, 0) + P["수탁용역"].reduce((a, x) => a + x.labor, 0);
     const perfBy = {};
     Object.keys(P).forEach(s => { perfBy[s] = P[s].reduce((a, x) => a + x.amount, 0); });
     const perf = Object.values(perfBy).reduce((a, b) => a + b, 0);
     const nProj = Object.values(P).reduce((a, l) => a + l.length, 0);
-    const rate = payTotal > 0 ? (laborTotal / payTotal * 100).toFixed(1) + "%" : "-";
+    // 기준인건비 대비 팀 전체 실적 (국가과제 + 수탁 + 시험)
+    const rate = payTotal > 0 ? (perf / payTotal * 100).toFixed(1) + "%" : "-";
 
     const grades = {};
     people.forEach(p => { grades[p.grade] = (grades[p.grade] || 0) + 1; });
@@ -189,7 +189,8 @@
       kpi("👥 " + team + "팀 인원", people.length + "명", gradeTxt) +
       kpi("💰 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? "<br>1인 평균 " + fmt(payTotal / people.length) : "")) +
       kpi("📁 수행 과제", nProj + "건", "국가 " + P["국가연구개발사업"].length + " · 수탁 " + P["수탁용역"].length + " · 시험 " + P["시험인증"].length) +
-      kpi("📈 인건비 확보율", rate, "과제 인건비 " + fmt(laborTotal) + " ÷ 기준인건비<br>(국가 당해 인건비 + 수탁 인건비(A))<br>팀 실적 합계 " + fmt(perf));
+      kpi("📈 기준인건비 대비 실적", rate, "팀 전체 실적 " + fmt(perf) + " ÷ 기준인건비 " + fmt(payTotal) +
+        "<br>국가 " + fmt(perfBy["국가연구개발사업"]) + " · 수탁 " + fmt(perfBy["수탁용역"]) + " · 시험 " + fmt(perfBy["시험인증"]));
 
     chart("chartGrade", { type: "doughnut", data: { labels: Object.keys(grades), datasets: [{ data: Object.values(grades), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } } });
@@ -225,6 +226,18 @@
     const f = e.target.files[0];
     if (f) { document.getElementById("fileName").textContent = f.name; readFile(f); }
     e.target.value = "";
+  });
+  // 끌어놓기: 화면 어디에 놓아도 읽음
+  const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+  const drop = document.getElementById("dropZone");
+  document.addEventListener("dragover", e => { if (hasFiles(e)) { e.preventDefault(); drop.classList.add("is-dragover"); } });
+  document.addEventListener("dragleave", e => { if (!e.relatedTarget) drop.classList.remove("is-dragover"); });
+  document.addEventListener("drop", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); drop.classList.remove("is-dragover");
+    const f = e.dataTransfer.files[0];
+    if (!f || !/\.(xlsx|xls)$/i.test(f.name)) { document.getElementById("msgBox").innerHTML = '<div class="err">엑셀 파일(.xlsx 또는 .xls)만 올릴 수 있습니다.</div>'; return; }
+    document.getElementById("fileName").textContent = f.name; readFile(f);
   });
   document.getElementById("team").addEventListener("change", render);
   document.getElementById("mask").addEventListener("change", render);
