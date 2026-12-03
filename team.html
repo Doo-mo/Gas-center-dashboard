@@ -19,6 +19,8 @@
   .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
   .file-btn { background: #059669; color: #fff; padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
   .file-btn input { display: none; }
+  .controls.is-dragover { border: 2px dashed #059669; background: #ecfdf5; }
+  .drop-guide { color: #065f46; font-size: 13px; font-weight: 600; }
   #fileName { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
   .ctl { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
   .ctl select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; background: #fff; }
@@ -59,8 +61,9 @@
 </header>
 
 <div class="wrap">
-  <div class="controls">
+  <div class="controls" id="dropZone">
     <label class="file-btn">📁 실적 엑셀 선택<input type="file" id="fileInput" accept=".xlsx,.xls" /></label>
+    <span class="drop-guide">또는 엑셀 파일을 화면에 끌어놓으세요</span>
     <span id="fileName">선택된 파일 없음</span>
     <label class="ctl">팀 <select id="team"><option>전산</option><option>탄소</option><option>극저온</option></select></label>
     <label class="ctl"><input type="checkbox" id="mask" checked /> 이름 가리기</label>
@@ -70,7 +73,7 @@
   <div id="hint" class="hint">사용 방법
 1. 실적 엑셀에 <b>'팀인원현황'</b> 시트를 추가합니다. (위 <b>⬇️ 빈 양식</b>을 내려받아 시트를 복사해 넣으면 됩니다)
    열: 팀 · 이름 · 직급 · 기준인건비(연, 원) · 비고 — 기준인건비는 직접 입력합니다.
-2. 그 실적 엑셀을 올리고 팀을 고르면, 팀 인원·직급·기준인건비와 팀 과제(국가연구개발사업·수탁용역·시험인증)가 한 화면에 나옵니다.
+2. 그 실적 엑셀을 <b>📁 선택</b>하거나 화면에 <b>끌어놓고</b> 팀을 고르면, 팀 인원·직급·기준인건비와 팀 과제(국가연구개발사업·수탁용역·시험인증)가 한 화면에 나옵니다.
 3. 화면을 공유할 때는 <b>이름 가리기</b>를 켜 두세요. (예: 홍길동 → 홍*동)</div>
   <div id="dash" style="display:none;">
     <div class="kpis" id="kpis"></div>
