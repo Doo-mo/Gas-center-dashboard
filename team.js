@@ -7,7 +7,10 @@
 
   const PEOPLE_SHEET = "팀인원현황";
   const TEAM_NAMES = { "전산": "전산엔지니어링연구팀", "탄소": "탄소중립기술연구팀", "극저온": "극저온시스템연구팀" };
-  const GRADE_COLORS = ["#059669", "#2563eb", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b"];
+  // 분야 색: 액화수소 파랑, 액화CO2 초록, 미분류 회색, 나머지는 차례대로
+  const FIELD_COLORS = { "액화수소": "#2563eb", "액화CO2": "#059669", "미분류": "#9ca3af" };
+  const FIELD_OTHER = ["#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b"];
+  const fieldColors = names => { let k = 0; return names.map(n => FIELD_COLORS[String(n).replace(/\s/g, "").replace("₂", "2").toUpperCase()] || FIELD_OTHER[k++ % FIELD_OTHER.length]); };
   const SHEET_COLORS = { "국가연구개발사업": "#6366f1", "수탁용역": "#ec4899", "시험인증": "#14b8a6" };
   let DATA = null;      // { people: [], projects: {국가..: [], 수탁..: [], 시험..: []} }
   let projTab = "국가연구개발사업";
@@ -158,7 +161,7 @@
   }
 
   // ---- 화면 ----
-  // 도넛 바깥 이름표: 각 조각에서 선을 빼서 "항목 / 건수 · 금액"을 항상 표시 (마우스 안 올려도 보임)
+  // 도넛 바깥 이름표: 각 조각에서 선을 빼서 "항목 / 건수, 금액"을 항상 표시 (마우스 안 올려도 보임)
   const outLabelPlugin = {
     id: "outLabels",
     afterDatasetsDraw(c) {
@@ -172,39 +175,58 @@
         items.push({ i, right, a, x0: x + Math.cos(a) * outerRadius, y0: y + Math.sin(a) * outerRadius,
           y1: y + Math.sin(a) * (outerRadius + 12), cx: x, cy: y, r: outerRadius });
       });
-      // 같은 쪽 이름표끼리 겹치지 않게 위아래로 벌리고, 차트 영역(범례 위) 안에 머물게 함
-      const top = c.chartArea.top + 14, bottom = c.chartArea.bottom - 14, gap = 32;
+      // 같은 쪽 이름표끼리 겹치지 않게 벌림: 위쪽 절반은 위로, 아래쪽 절반은 아래로 (도넛 위·아래 여백까지 사용)
+      const top = c.chartArea.top - 34, bottom = c.chartArea.bottom + 6, gap = 34;  // 글자가 캔버스 위·범례에 닿지 않는 범위
       [true, false].forEach(side => {
-        const g = items.filter(t => t.right === side).sort((p, q) => p.y1 - q.y1);
-        g.forEach((t, k) => { t.ly = Math.max(top, k ? Math.max(t.y1, g[k - 1].ly + gap) : t.y1); });
-        for (let k = g.length - 1; k >= 0; k--) {
-          const lim = k === g.length - 1 ? bottom : g[k + 1].ly - gap;
-          if (g[k].ly > lim) g[k].ly = Math.max(top, lim);
-        }
+        const up = items.filter(t => t.right === side && t.y1 < t.cy).sort((p, q) => q.y1 - p.y1);
+        const dn = items.filter(t => t.right === side && t.y1 >= t.cy).sort((p, q) => p.y1 - q.y1);
+        up.forEach((t, k) => { t.ly = k ? Math.min(t.y1, up[k - 1].ly - gap) : t.y1; });
+        dn.forEach((t, k) => { t.ly = k ? Math.max(t.y1, dn[k - 1].ly + gap) : (up.length ? Math.max(t.y1, up[0].ly + gap) : t.y1); });
+        // 위·아래 끝을 넘으면 안쪽으로 밀어 넣음
+        const all = up.slice().reverse().concat(dn);
+        all.forEach((t, k) => { t.ly = Math.max(t.ly, top + k * gap); });
+        all.forEach((t, k) => { t.ly = Math.min(t.ly, bottom - (all.length - 1 - k) * gap); });
       });
       ctx.save();
+      const labelW = Math.max(0, ...items.map(t => { ctx.font = "700 13px 'Malgun Gothic', sans-serif"; const w1 = ctx.measureText(o.texts[t.i][0]).width;
+        ctx.font = "13px 'Malgun Gothic', sans-serif"; return Math.max(w1, ctx.measureText(o.texts[t.i][1]).width); }));
       items.forEach(t => {
-        // 선이 도넛을 가로지르지 않도록: 조각 끝 → 바깥 원(R)으로 나와 원을 따라 돈 뒤 → 이름표 높이에서 가로로
-        const R = t.r + 12, ex = t.cx + (t.right ? 1 : -1) * (R + 6), dy = t.ly - t.cy;
-        let a = Math.atan2(Math.sin(t.a), Math.cos(t.a)), a2;
-        if (!t.right && a < 0) a += 2 * Math.PI;
-        if (Math.abs(dy) <= R) a2 = t.right ? Math.asin(dy / R) : Math.PI - Math.asin(dy / R);
-        else a2 = dy > 0 ? Math.PI / 2 : (t.right ? -Math.PI / 2 : 3 * Math.PI / 2);
+        // 선: 조각 끝에서 대각선 하나 → 가로선 하나. 대각선이 도넛 안으로 들어가지 않도록 꺾는 점을 바깥쪽으로 잡음
+        // (원 위의 점에서 바깥쪽을 향해 나가는 직선은 원 안으로 들어가지 않음: (꺾는점 - 시작점)·(시작점 - 중심) ≥ 0)
+        const s = t.right ? 1 : -1, nx = t.x0 - t.cx, ny = t.y0 - t.cy;
+        let bx = t.x0 + s * 8;
+        if (Math.abs(nx) > 1) { const need = t.x0 - (t.ly - t.y0) * ny / nx; if ((need - bx) * s > 0) bx = need + s * 2; }
+        // 글자가 캔버스 밖으로 나가지 않을 만큼까지만 바깥으로
+        const maxOut = (s > 0 ? c.width - t.cx : t.cx) - labelW - 18;
+        bx = t.cx + s * Math.min(Math.abs(bx - t.cx), maxOut - 10);
+        const ex = t.cx + s * Math.min(Math.max(Math.abs(bx - t.cx) + 10, t.r + 18), maxOut);
         ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(t.x0, t.y0);
-        ctx.arc(t.cx, t.cy, R, a, a2, a2 < a);
-        if (Math.abs(dy) > R) ctx.lineTo(t.cx, t.ly);
-        ctx.lineTo(ex, t.ly); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(bx, t.ly); ctx.lineTo(ex, t.ly); ctx.stroke();
         ctx.textAlign = t.right ? "left" : "right"; ctx.textBaseline = "middle";
         const tx = ex + (t.right ? 4 : -4);
         ctx.fillStyle = c.data.datasets[0].backgroundColor[t.i];
-        ctx.font = "700 12px 'Malgun Gothic', sans-serif"; ctx.fillText(o.texts[t.i][0], tx, t.ly - 8);
+        ctx.font = "700 13px 'Malgun Gothic', sans-serif"; ctx.fillText(o.texts[t.i][0], tx, t.ly - 9);
         ctx.fillStyle = "#1f2937";
-        ctx.font = "12px 'Malgun Gothic', sans-serif"; ctx.fillText(o.texts[t.i][1], tx, t.ly + 8);
+        ctx.font = "13px 'Malgun Gothic', sans-serif"; ctx.fillText(o.texts[t.i][1], tx, t.ly + 9);
       });
       ctx.restore();
     }
   };
+
+  // 이름표 자리: 좌우 여백(padding)을 주면 범례까지 좁아져 여러 줄이 되므로, 대신 도넛 크기를 화면 폭에 맞춰 줄임
+  const fitRadiusPlugin = {
+    id: "fitRadius",
+    beforeUpdate(c) {
+      // 좌우에 이름표 글자 폭(약 95px)+선 자리를 남기고, 위아래는 여백·범례를 뺀 높이 안에서
+      const r = Math.max(50, Math.min(c.width / 2 - 125, (c.height - 125) / 2));
+      c.data.datasets.forEach(d => { d.radius = r; });
+    }
+  };
+
+  // 범례: 그래프와 조금 띄우고(padding), 색 상자를 작게 해서 한 줄로
+  // (Chart.js는 범례 항목을 '제목 높이' 아래부터 그리므로, 빈 제목의 여백으로 그래프와의 간격을 만듦)
+  const LEGEND = { position: "bottom", title: { display: true, text: "", font: { size: 1 }, padding: { top: 16, bottom: 0 } },
+                   labels: { boxWidth: 13, boxHeight: 13, padding: 10, font: { size: 13 } } };
 
   // 도넛 가운데 글자 (센터 대시보드와 같은 방식)
   const centerTextPlugin = {
@@ -216,7 +238,14 @@
       ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const lh = o.lineHeight || 24;
       let y = cy - (o.lines.length - 1) * lh / 2;
-      o.lines.forEach(l => { ctx.fillStyle = l.color; ctx.font = l.font; ctx.fillText(l.text, cx, y); y += lh; });
+      // 도넛 안쪽 구멍보다 글자가 넓으면 글자 크기를 줄임 (좁은 폰 화면)
+      const arc = c.getDatasetMeta(0).data[0], room = arc ? arc.innerRadius * 2 * 0.86 : 1e9;
+      o.lines.forEach(l => {
+        ctx.font = l.font;
+        const w = ctx.measureText(l.text).width;
+        if (w > room) ctx.font = l.font.replace(/(\d+)px/, (m, n) => Math.floor(n * room / w) + "px");
+        ctx.fillStyle = l.color; ctx.fillText(l.text, cx, y); y += lh;
+      });
       ctx.restore();
     }
   };
@@ -258,23 +287,23 @@
     const fields = {}, fieldAmt = {};
     P["국가연구개발사업"].forEach(x => { const f = x.field || "미분류"; fields[f] = (fields[f] || 0) + 1; fieldAmt[f] = (fieldAmt[f] || 0) + x.amount; });
     const nField = Object.keys(fields).filter(f => f !== "미분류").length;
-    chart("chartField", { type: "doughnut", data: { labels: Object.keys(fields), datasets: [{ data: Object.values(fields), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
+    chart("chartField", { type: "doughnut", data: { labels: Object.keys(fields), datasets: [{ data: Object.values(fields), backgroundColor: fieldColors(Object.keys(fields)), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
-        layout: { padding: { left: 105, right: 105, top: 24, bottom: 16 } },
-        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + c.parsed + "건 · " + fmt(fieldAmt[c.label]) } },
-          outLabels: { texts: Object.keys(fields).map(f => [f + " " + fields[f] + "건", fmtShort(fieldAmt[f])]) },
-          centerText: { lines: [{ text: "총 분야", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
-                                { text: nField + "개", font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
-      plugins: [centerTextPlugin, outLabelPlugin] });
+        layout: { padding: { top: 50, bottom: 22 } },
+        plugins: { legend: LEGEND, tooltip: { callbacks: { label: c => c.label + ": " + c.parsed + "건 · " + fmt(fieldAmt[c.label]) } },
+          outLabels: { texts: Object.keys(fields).map(f => [f, fields[f] + "건, " + fmtShort(fieldAmt[f])]) },
+          centerText: { lines: [{ text: "총 분야", font: "13px 'Malgun Gothic', sans-serif", color: "#6b7280" },
+                                { text: nField + "개", font: "800 24px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
+      plugins: [centerTextPlugin, outLabelPlugin, fitRadiusPlugin] });
     document.getElementById("sheetTitle").textContent = "사업 항목별 " + teamName + " 실적";
-    chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
+    chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy).map(s => ({ "국가연구개발사업": "국가과제" }[s] || s)), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
-        layout: { padding: { left: 105, right: 105, top: 24, bottom: 16 } },
-        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
-          outLabels: { texts: Object.keys(perfBy).map(s => [({ "국가연구개발사업": "국가과제" }[s] || s) + " " + P[s].length + "건", fmtShort(perfBy[s])]) },
-          centerText: { lines: [{ text: "팀 실적", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
-                                { text: fmtShort(perf), font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
-      plugins: [centerTextPlugin, outLabelPlugin] });
+        layout: { padding: { top: 50, bottom: 22 } },
+        plugins: { legend: LEGEND, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
+          outLabels: { texts: Object.keys(perfBy).map(s => [{ "국가연구개발사업": "국가과제" }[s] || s, P[s].length + "건, " + fmtShort(perfBy[s])]) },
+          centerText: { lines: [{ text: "팀 실적", font: "13px 'Malgun Gothic', sans-serif", color: "#6b7280" },
+                                { text: fmtShort(perf), font: "800 24px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
+      plugins: [centerTextPlugin, outLabelPlugin, fitRadiusPlugin] });
 
     lastP = P;
     renderProjects();
