@@ -13,50 +13,50 @@
   body { margin: 0; font-family: "Malgun Gothic","맑은 고딕",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background: var(--bg); color: var(--ink); }
   header.top { background: linear-gradient(135deg,#065f46,#059669); color: #fff; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
   header.top .top-text { flex: 1 1 280px; min-width: 0; }
-  header.top h1 { margin: 0; font-size: 20px; }
-  header.top p { margin: 4px 0 0; font-size: 13px; opacity: .85; }
-  .btn-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; white-space: nowrap; color: #fff; text-decoration: none; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.45); }
+  header.top h1 { margin: 0; font-size: 22px; }
+  header.top p { margin: 4px 0 0; font-size: 14px; opacity: .85; }
+  .btn-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 700; white-space: nowrap; color: #fff; text-decoration: none; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.45); }
   .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 60px; }
   .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
-  .file-btn { background: #059669; color: #fff; padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  .file-btn { background: #059669; color: #fff; padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600; }
   .file-btn input { display: none; }
   .controls.is-dragover { border: 2px dashed #059669; background: #ecfdf5; }
-  .drop-guide { color: #065f46; font-size: 13px; font-weight: 600; }
-  #fileName { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
-  .ctl { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
-  .ctl select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; background: #fff; }
+  .drop-guide { color: #065f46; font-size: 14px; font-weight: 600; }
+  #fileName { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+  .ctl { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
+  .ctl select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; background: #fff; }
   .ctl select.need { border: 2px solid #dc2626; background: #fef2f2; }
-  .pick { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 12px; padding: 24px; text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 16px; }
+  .pick { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 12px; padding: 24px; text-align: center; font-size: 16px; font-weight: 700; margin-bottom: 16px; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
-  .btn { border: 1px solid var(--line); background: #fff; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .hint, .err, .notice { border-radius: 12px; padding: 16px 20px; font-size: 13px; line-height: 1.7; margin-bottom: 16px; white-space: pre-line; }
+  .btn { border: 1px solid var(--line); background: #fff; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .hint, .err, .notice { border-radius: 12px; padding: 16px 20px; font-size: 14px; line-height: 1.7; margin-bottom: 16px; white-space: pre-line; }
   .hint { background: #ecfdf5; border: 1px dashed #6ee7b7; color: #065f46; }
   .err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
   .notice { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
   .kpis { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 16px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-top: 3px solid #059669; border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
-  .kpi .label { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
-  .kpi .value { font-size: 22px; font-weight: 800; }
-  .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+  .kpi .label { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .kpi .value { font-size: 24px; font-weight: 800; }
+  .kpi .sub { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
   .grid2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; margin-bottom: 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
-  .card h3 { margin: 0 0 12px; font-size: 14px; }
-  .chart-host { position: relative; height: 300px; }
+  .card h3 { margin: 0 0 12px; font-size: 17px; }
+  .chart-host { position: relative; height: 320px; }
   /* 실적 현황 표: 센터 대시보드 전체 목록처럼 넓게 */
   .table-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
   .table-head { padding: 14px 18px 0; }
-  .table-head h3 { margin: 0; font-size: 15px; }
+  .table-head h3 { margin: 0; font-size: 17px; }
   .table-tabs { display: flex; border-bottom: 1px solid var(--line); background: #f9fafb; margin-top: 10px; overflow-x: auto; }
-  .table-tabs button { border: none; background: none; padding: 13px 20px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+  .table-tabs button { border: none; background: none; padding: 13px 20px; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
   .table-tabs button.active { color: #059669; border-bottom-color: #059669; background: #fff; }
   .scroll { overflow: auto; max-height: 600px; }
-  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; }
   th { position: sticky; top: 0; z-index: 2; background: #f3f4f6; padding: 9px 10px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); }
   td { padding: 8px 10px; border-bottom: 1px solid #f1f3f5; vertical-align: top; }
   td.num { text-align: right; white-space: nowrap; }
   td.c { text-align: center; white-space: nowrap; }
   tr.total td { background: #ecfdf5; font-weight: 800; color: #065f46; }
-  @media (max-width: 560px) { .kpis { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .kpis { grid-template-columns: 1fr; } .chart-host { height: 270px; } }
   @media (max-width: 920px) { .grid2 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -88,7 +88,7 @@
     <div id="captureArea"><!-- 화면 캡처 범위: 카드 + 그래프 (아래 표는 제외) -->
     <div class="kpis" id="kpis"></div>
     <div class="grid2">
-      <div class="card"><h3>분야별 과제 (국가연구개발사업)</h3><div class="chart-host"><canvas id="chartField"></canvas></div></div>
+      <div class="card"><h3>분야별 과제 수 (국가연구개발사업)</h3><div class="chart-host"><canvas id="chartField"></canvas></div></div>
       <div class="card"><h3 id="sheetTitle">사업 항목별 팀 실적</h3><div class="chart-host"><canvas id="chartSheet"></canvas></div></div>
     </div>
     </div>
@@ -100,6 +100,6 @@
   </div>
 </div>
 <!-- ?v= 는 배포할 때마다 바꿔서 브라우저가 예전 파일을 쓰지 않게 함 -->
-<script src="team.js?v=20261203-6"></script>
+<script src="team.js?v=20261203-8"></script>
 </body>
 </html>
