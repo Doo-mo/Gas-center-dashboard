@@ -6,6 +6,7 @@
   "use strict";
 
   const PEOPLE_SHEET = "팀인원현황";
+  const TEAM_NAMES = { "전산": "전산엔지니어링연구팀", "탄소": "탄소중립기술연구팀", "극저온": "극저온시스템연구팀" };
   const GRADE_COLORS = ["#059669", "#2563eb", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b"];
   const SHEET_COLORS = { "국가연구개발사업": "#6366f1", "수탁용역": "#ec4899", "시험인증": "#14b8a6" };
   let DATA = null;      // { people: [], projects: {국가..: [], 수탁..: [], 시험..: []} }
@@ -83,14 +84,14 @@
     const h = findHeaderRow(aoa, ["순번", "구분", "팀", "과제명", "주관기관", "역할", "당해년도", "사업비", "진행상태"]);
     const H = aoa[h] || [], S = aoa[h + 1] || [];
     const c = { team: colIndex(H, ["팀"]), title: colIndex(H, ["과제명"]), role: colIndex(H, ["역할"]), state: colIndex(H, ["진행상태"]),
-      gubun: colIndex(H, ["구분"]), labor: subCol(H, S, ["당해년도", "사업비"], "인건비"), indirect: subCol(H, S, ["당해년도", "사업비"], "간접비"),
+      gubun: colIndex(H, ["구분"]), field: colIndex(H, ["분야구분", "분야"]), labor: subCol(H, S, ["당해년도", "사업비"], "인건비"), indirect: subCol(H, S, ["당해년도", "사업비"], "간접비"),
       sum: subCol(H, S, ["당해년도", "사업비"], "합계") };
     const out = [];
     for (let r = h + 2; r < aoa.length; r++) {
       const row = aoa[r] || [];
       const title = clean(row[c.title]);
       if (!title || isTotalRow(row)) continue;
-      out.push({ team: normTeam(row[c.team]), title, gubun: clean(row[c.gubun]), role: clean(row[c.role]), state: clean(row[c.state]),
+      out.push({ team: normTeam(row[c.team]), title, gubun: clean(row[c.gubun]), field: c.field >= 0 ? clean(row[c.field]) : "", role: clean(row[c.role]), state: clean(row[c.state]),
         labor: toNum(row[c.labor]), indirect: toNum(row[c.indirect]), amount: toNum(row[c.sum]) });
     }
     return out;
@@ -157,6 +158,54 @@
   }
 
   // ---- 화면 ----
+  // 도넛 바깥 이름표: 각 조각에서 선을 빼서 "항목 / 건수 · 금액"을 항상 표시 (마우스 안 올려도 보임)
+  const outLabelPlugin = {
+    id: "outLabels",
+    afterDatasetsDraw(c) {
+      const o = c.options.plugins.outLabels;
+      if (!o || !o.texts) return;
+      const ctx = c.ctx, data = c.data.datasets[0].data, items = [];
+      c.getDatasetMeta(0).data.forEach((arc, i) => {
+        if (!data[i]) return;
+        const { x, y, startAngle, endAngle, outerRadius } = arc.getProps(["x", "y", "startAngle", "endAngle", "outerRadius"], true);
+        const a = (startAngle + endAngle) / 2, right = Math.cos(a) >= 0;
+        items.push({ i, right, a, x0: x + Math.cos(a) * outerRadius, y0: y + Math.sin(a) * outerRadius,
+          y1: y + Math.sin(a) * (outerRadius + 12), cx: x, cy: y, r: outerRadius });
+      });
+      // 같은 쪽 이름표끼리 겹치지 않게 위아래로 벌리고, 차트 영역(범례 위) 안에 머물게 함
+      const top = c.chartArea.top + 14, bottom = c.chartArea.bottom - 14, gap = 32;
+      [true, false].forEach(side => {
+        const g = items.filter(t => t.right === side).sort((p, q) => p.y1 - q.y1);
+        g.forEach((t, k) => { t.ly = Math.max(top, k ? Math.max(t.y1, g[k - 1].ly + gap) : t.y1); });
+        for (let k = g.length - 1; k >= 0; k--) {
+          const lim = k === g.length - 1 ? bottom : g[k + 1].ly - gap;
+          if (g[k].ly > lim) g[k].ly = Math.max(top, lim);
+        }
+      });
+      ctx.save();
+      items.forEach(t => {
+        // 선이 도넛을 가로지르지 않도록: 조각 끝 → 바깥 원(R)으로 나와 원을 따라 돈 뒤 → 이름표 높이에서 가로로
+        const R = t.r + 12, ex = t.cx + (t.right ? 1 : -1) * (R + 6), dy = t.ly - t.cy;
+        let a = Math.atan2(Math.sin(t.a), Math.cos(t.a)), a2;
+        if (!t.right && a < 0) a += 2 * Math.PI;
+        if (Math.abs(dy) <= R) a2 = t.right ? Math.asin(dy / R) : Math.PI - Math.asin(dy / R);
+        else a2 = dy > 0 ? Math.PI / 2 : (t.right ? -Math.PI / 2 : 3 * Math.PI / 2);
+        ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(t.x0, t.y0);
+        ctx.arc(t.cx, t.cy, R, a, a2, a2 < a);
+        if (Math.abs(dy) > R) ctx.lineTo(t.cx, t.ly);
+        ctx.lineTo(ex, t.ly); ctx.stroke();
+        ctx.textAlign = t.right ? "left" : "right"; ctx.textBaseline = "middle";
+        const tx = ex + (t.right ? 4 : -4);
+        ctx.fillStyle = c.data.datasets[0].backgroundColor[t.i];
+        ctx.font = "700 12px 'Malgun Gothic', sans-serif"; ctx.fillText(o.texts[t.i][0], tx, t.ly - 8);
+        ctx.fillStyle = "#1f2937";
+        ctx.font = "12px 'Malgun Gothic', sans-serif"; ctx.fillText(o.texts[t.i][1], tx, t.ly + 8);
+      });
+      ctx.restore();
+    }
+  };
+
   // 도넛 가운데 글자 (센터 대시보드와 같은 방식)
   const centerTextPlugin = {
     id: "centerText",
@@ -183,6 +232,7 @@
     sel.classList.toggle("need", !team);
     document.getElementById("pickTeam").style.display = team ? "none" : "";
     document.getElementById("dash").style.display = team ? "" : "none";
+    document.getElementById("btnCapture").style.display = team ? "" : "none";
     if (!team) { sel.focus(); return; }
     const people = DATA.people.filter(p => p.team === team);
     const P = {};
@@ -191,34 +241,40 @@
     const perfBy = {};
     Object.keys(P).forEach(s => { perfBy[s] = P[s].reduce((a, x) => a + x.amount, 0); });
     const perf = Object.values(perfBy).reduce((a, b) => a + b, 0);
-    // 기준인건비 대비 팀 전체 실적 (국가과제 + 수탁 + 시험)
-    const rate = payTotal > 0 ? (perf / payTotal * 100).toFixed(1) + "%" : "-";
+    const teamName = TEAM_NAMES[team] || team;
 
     const grades = {};
     people.forEach(p => { grades[p.grade] = (grades[p.grade] || 0) + 1; });
     const gradeTxt = Object.keys(grades).map(g => esc(g) + " " + grades[g]).join(" · ") || "인원 정보 없음";
-    // 윗줄: 인원 · 기준인건비 · 대비 실적 / 아랫줄: 사업 항목별 건수와 실적
-    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건", "실적 " + fmt(perfBy[s]) +
-      (perf > 0 ? " (" + (perfBy[s] / perf * 100).toFixed(1) + "%)" : ""), SHEET_COLORS[s]);
+    // 윗줄: 인원 · ERP 기준인건비 · 팀 실적 / 아랫줄: 사업 항목별 건수와 실적(둘 다 크게)
+    const sheetCard = (s, icon) => kpi(icon + " " + s, P[s].length + "건 · " + fmt(perfBy[s]), "", SHEET_COLORS[s]);
     document.getElementById("kpis").innerHTML =
-      kpi("👥 " + team + "팀 인원", people.length + "명", gradeTxt) +
-      kpi("💰 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
-      kpi("📈 기준인건비 대비 실적", rate, "팀 실적 " + fmt(perf) + " ÷ 기준인건비 " + fmt(payTotal)) +
+      kpi("👥 " + teamName + " 인원", people.length + "명", gradeTxt) +
+      kpi("💰 ERP 기준 팀 기준인건비 합계", fmtShort(payTotal), fmt(payTotal) + (people.length ? " · 1인 평균 " + fmt(payTotal / people.length) : "")) +
+      kpi("📈 " + teamName + " 실적현황", fmtShort(perf), fmt(perf) + " (국가연구개발사업 + 수탁용역 + 시험인증)") +
       sheetCard("국가연구개발사업", "📁") + sheetCard("수탁용역", "🤝") + sheetCard("시험인증", "🧪");
 
-    // 가운데: "책임 2 / 선임 5 / 연구원 1"처럼 직급별 인원을 모두 한 줄씩 (직급이 많으면 글씨를 작게)
-    const short = g => g.replace(/연구원$/, "") || g;
-    const gn = Object.keys(grades).length, gSize = gn <= 4 ? 15 : gn <= 6 ? 13 : 11;
-    const gradeLines = Object.keys(grades).map(g => ({ text: short(g) + " " + grades[g], font: "700 " + gSize + "px 'Malgun Gothic', sans-serif", color: "#1f2937" }));
-    chart("chartGrade", { type: "doughnut", data: { labels: Object.keys(grades), datasets: [{ data: Object.values(grades), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
-      options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" }, centerText: { lines: gradeLines, lineHeight: gSize + 5 } } },
-      plugins: [centerTextPlugin] });
+    // 분야별 과제 (국가연구개발사업의 '분야구분' 열 기준). 가운데에 총 분야 수
+    const fields = {}, fieldAmt = {};
+    P["국가연구개발사업"].forEach(x => { const f = x.field || "미분류"; fields[f] = (fields[f] || 0) + 1; fieldAmt[f] = (fieldAmt[f] || 0) + x.amount; });
+    const nField = Object.keys(fields).filter(f => f !== "미분류").length;
+    chart("chartField", { type: "doughnut", data: { labels: Object.keys(fields), datasets: [{ data: Object.values(fields), backgroundColor: GRADE_COLORS, borderColor: "#fff", borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
+        layout: { padding: { left: 105, right: 105, top: 24, bottom: 16 } },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + c.parsed + "건 · " + fmt(fieldAmt[c.label]) } },
+          outLabels: { texts: Object.keys(fields).map(f => [f + " " + fields[f] + "건", fmtShort(fieldAmt[f])]) },
+          centerText: { lines: [{ text: "총 분야", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
+                                { text: nField + "개", font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
+      plugins: [centerTextPlugin, outLabelPlugin] });
+    document.getElementById("sheetTitle").textContent = "사업 항목별 " + teamName + " 실적";
     chart("chartSheet", { type: "doughnut", data: { labels: Object.keys(perfBy), datasets: [{ data: Object.values(perfBy).map(Math.round), backgroundColor: Object.keys(perfBy).map(s => SHEET_COLORS[s]), borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "62%",
+        layout: { padding: { left: 105, right: 105, top: 24, bottom: 16 } },
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => c.label + ": " + fmt(c.parsed) + " (" + (perf > 0 ? (c.parsed / perf * 100).toFixed(1) : "0.0") + "%)" } },
-          centerText: { lines: [{ text: team + "팀 실적", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
+          outLabels: { texts: Object.keys(perfBy).map(s => [({ "국가연구개발사업": "국가과제" }[s] || s) + " " + P[s].length + "건", fmtShort(perfBy[s])]) },
+          centerText: { lines: [{ text: "팀 실적", font: "12px 'Malgun Gothic', sans-serif", color: "#6b7280" },
                                 { text: fmtShort(perf), font: "800 22px 'Malgun Gothic', sans-serif", color: "#065f46" }] } } },
-      plugins: [centerTextPlugin] });
+      plugins: [centerTextPlugin, outLabelPlugin] });
 
     lastP = P;
     renderProjects();
@@ -243,7 +299,7 @@
     if (!rows.length) t += '<tr><td colspan="' + cols.length + '" class="c" style="color:#9ca3af;padding:20px;">해당 과제가 없습니다.</td></tr>';
     document.getElementById("projects").innerHTML = t + "</tbody></table>";
   }
-  const kpi = (label, value, sub, color) => '<div class="kpi"' + (color ? ' style="border-top-color:' + color + '"' : "") + '><div class="label">' + label + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + sub + "</div></div>";
+  const kpi = (label, value, sub, color) => '<div class="kpi"' + (color ? ' style="border-top-color:' + color + '"' : "") + '><div class="label">' + label + '</div><div class="value">' + esc(value) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + "</div>";
 
   // ---- 이벤트 ----
   document.getElementById("fileInput").addEventListener("change", e => {
@@ -267,6 +323,20 @@
   document.getElementById("projTabs").addEventListener("click", e => {
     const b = e.target.closest("button[data-s]");
     if (b) { projTab = b.getAttribute("data-s"); renderProjects(); }
+  });
+  // 화면 캡처: 센터 대시보드와 같은 방식 — 카드 + 그래프만 PNG로 저장 (아래 표 제외)
+  document.getElementById("btnCapture").addEventListener("click", () => {
+    const b = document.getElementById("btnCapture"), d = new Date(), p = n => String(n).padStart(2, "0");
+    const team = document.getElementById("team").value;
+    b.disabled = true;
+    html2canvas(document.getElementById("captureArea"), { scale: 2, backgroundColor: "#f4f6fa", useCORS: true }).then(canvas => {
+      const a = document.createElement("a");
+      a.download = (TEAM_NAMES[team] || team) + "_팀현황_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + ".png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    }).catch(err => {
+      document.getElementById("msgBox").innerHTML = '<div class="err">' + esc("화면 캡처 중 오류가 발생했습니다.\n" + (err && err.message ? err.message : err)) + "</div>";
+    }).finally(() => { b.disabled = false; });
   });
   document.getElementById("btnTemplate").addEventListener("click", () => {
     const ws = XLSX.utils.aoa_to_sheet([["팀", "이름", "직급", "기준인건비(연, 원)", "비고"], ["전산", "홍길동", "책임연구원", 90000000, "예시 — 지우고 입력"]]);
